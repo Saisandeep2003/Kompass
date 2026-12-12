@@ -111,6 +111,19 @@ BUDGET=5 MAX_UNITS=20 ./run-claude-code.sh requirements technical-university-of-
 
 Each unit's JSON result, including `total_cost_usd`, is appended to `work/claude-runs.jsonl`.
 
+### All universities, in the background
+
+```bash
+psql "$DATABASE_URL" -f supabase/0002_run_sources.sql   # once, after 0001_ingest.sql
+./agents.sh start          # main --all + collector + verifier, restarted if they crash, logs in work/logs/
+./agents.sh status         # workers alive? + universities/programmes by status, open review items, queue
+./agents.sh stop           # graceful: jobs in progress go back to their queues
+```
+
+`main --all` keeps `QUEUE_TARGET` jobs (default 6) waiting: programmes of already-listed universities first, then the next university's listing. Universities with no agreed programmes are marked `no_masters` or `needs_review`. A Claude usage limit puts the job back and pauses the worker for `LIMIT_PAUSE_MINUTES` (default 30) instead of failing it. `COLLECTORS=2 ./agents.sh start` runs two Collectors.
+
+The app should read only `ingest.v_verified_programmes`. Anything uncertain stays out of it.
+
 ### One agent per terminal
 
 Run each agent in its own terminal. They hand jobs to each other through a queue of JSON files in `work/queue/`: `collect/` → `verify/` → `check/` → `done/`, `needs_review/` or `failed/`. Each step is a headless Claude Code session (`claude -p --agent <name>`) that gets only its own role's tools.
