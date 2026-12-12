@@ -10,6 +10,34 @@ Kompass/
 └── docs/        Flowcharts of the current app and the deployment/data plan (open docs/diagrams/index.html)
 ```
 
+## Flowcharts
+
+Click any diagram to open its interactive version (zoom, hover for details, click through between diagrams). The interactive pages are served by GitHub Pages from `docs/`.
+
+### Target deployment (plan)
+<a href="https://saisandeep2003.github.io/Kompass/diagrams/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/images/deployment-plan-dark.svg">
+    <img alt="Kompass target deployment: Vercel frontend and Hono API, Supabase Postgres and Storage, data agent, Claude and Notion" src="docs/diagrams/images/deployment-plan-light.svg" width="100%">
+  </picture>
+</a>
+
+### Current app flow
+<a href="https://saisandeep2003.github.io/Kompass/diagrams/app-flow.html">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/images/app-flow-dark.svg">
+    <img alt="Kompass app flow: sign up, upload documents, extract, review, profile, match engine, insights, dashboard, shortlist and AI assistant" src="docs/diagrams/images/app-flow-light.svg" width="100%">
+  </picture>
+</a>
+
+### Admissions data pipeline (plan)
+<a href="https://saisandeep2003.github.io/Kompass/diagrams/data-pipeline.html">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/images/data-pipeline-dark.svg">
+    <img alt="Admissions data pipeline: discovery, work queue, fetch official sources, two extraction passes, automated checks, adjudication, human review, verified requirements, app tables" src="docs/diagrams/images/data-pipeline-light.svg" width="100%">
+  </picture>
+</a>
+
 `backend/FILES.md` and `frontend/FILES.md` give a one-line purpose for every file.
 
 ## Run locally
