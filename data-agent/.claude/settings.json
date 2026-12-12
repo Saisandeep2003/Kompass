@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node tools/fetch-store.mjs *)",
+      "Bash(node tools/ingest.mjs *)",
+      "Bash(node tools/verify.mjs *)",
+      "Bash(node tools/work-unit.mjs *)",
+      "Bash(node tools/seed-institutions.mjs *)",
+      "WebSearch",
+      "Read(./AGENT_PROMPT.md)",
+      "Read(./local-ingest/sources/**)",
+      "Read(~/.kompass-agent/sources/**)",
+      "Read(./work/**)",
+      "Edit(./work/**)"
+    ],
+    "deny": [
+      "WebFetch",
+      "Read(./.env)",
+      "Read(./local-ingest/extractions.json)",
+      "Read(./local-ingest/evidence.json)",
+      "Read(./local-ingest/requirements.json)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(grep *)",
+      "Bash(rm *)"
+    ]
+  }
+}

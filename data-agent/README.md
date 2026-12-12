@@ -76,6 +76,39 @@ The tools were run end to end against a fake university site, a fake Storage ser
 - The database trigger refused a direct `verified` insert.
 - A `conflict` field kept the programme in `needs_review`.
 
+## Run it with Claude Code (main agent + subagents)
+
+`data-agent/.claude/` sets this folder up as a Claude Code project:
+
+| File | Role |
+|---|---|
+| `.claude/commands/kompass-run.md` | The main agent: runs one work unit through the steps below and lets the code checks decide |
+| `.claude/agents/kompass-collector.md` | Finds and saves official sources, records pass 1 (Sonnet) |
+| `.claude/agents/kompass-verifier.md` | Blind pass 2 from the same saved sources, plus the missing-source check (Opus) |
+| `.claude/agents/kompass-adjudicator.md` | Settles disputed fields as pass 3 (Opus) |
+| `.claude/settings.json` | Allows only the `node tools/...` commands, web search and the `work/` folder; blocks WebFetch, `.env` and the pass tables |
+
+**Interactive (good for the pilot):**
+
+```bash
+cd data-agent                      # open Claude Code in THIS folder so .claude/ and .env are found
+node tools/seed-institutions.mjs
+claude
+> /kompass-run <paste the JSON from: node tools/work-unit.mjs new programmes --institution technical-university-of-munich --language en>
+> /kompass-run <paste the JSON from: node tools/work-unit.mjs next requirements --institution technical-university-of-munich>
+```
+
+**Unattended (one `claude -p` session per unit, nothing prompts):**
+
+```bash
+./run-claude-code.sh programmes   technical-university-of-munich
+BUDGET=5 MAX_UNITS=20 ./run-claude-code.sh requirements technical-university-of-munich
+```
+
+Each unit's JSON result, including `total_cost_usd`, is appended to `work/claude-runs.jsonl`.
+
+**Limits compared with a code orchestrator:** here the main agent is Claude following `/kompass-run`, and the Verifier's blindness is enforced by its instructions plus the deny rules, not by the tools themselves. The final word still belongs to code: `verify.mjs`, `ingest.mjs final` and the database guard. Use this for the pilot and small batches. For all 213 universities with parallel workers, use a code orchestrator over the same tools.
+
 ## Known limits
 
 - Pages that render their content with JavaScript, and scanned PDFs, produce little text. The tool warns, and the agent must find another official source.

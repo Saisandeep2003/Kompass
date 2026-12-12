@@ -1,3 +1,5 @@
 node_modules
 .env
 local-ingest
+work/*
+!work/.gitkeep
