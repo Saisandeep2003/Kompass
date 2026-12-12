@@ -1,0 +1,755 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Kompass \u00b7 Data Agent Ingest Tables",
+    "subtitle": "data-agent/supabase/0001_ingest.sql (schema ingest)",
+    "locale": "en",
+    "quality_profile": "standard",
+    "output": ".archify/erd-kompass-20261212-1612/ingest-erd.html",
+    "repository": {
+      "url": "https://github.com/Saisandeep2003/Kompass.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "0641c4ba16f694db1fa1f82a824459a1eec5344a"
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 72,
+    "gapY": 40
+  },
+  "entities": [
+    {
+      "id": "runs",
+      "label": "runs",
+      "sublabel": "one row per agent work unit",
+      "tag": "Run log",
+      "row": 0,
+      "col": 0,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 11,
+          "end_line": 19,
+          "label": "runs"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "mode",
+          "type": "text enum"
+        },
+        {
+          "name": "unit",
+          "type": "jsonb"
+        },
+        {
+          "name": "agent_version",
+          "type": "text"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "report",
+          "type": "jsonb"
+        }
+      ]
+    },
+    {
+      "id": "institutions",
+      "label": "institutions",
+      "sublabel": "universities found by census",
+      "tag": "Catalogue",
+      "row": 0,
+      "col": 1,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 21,
+          "end_line": 36,
+          "label": "institutions"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "name_de",
+          "type": "text"
+        },
+        {
+          "name": "name_en",
+          "type": "text"
+        },
+        {
+          "name": "type",
+          "type": "text enum"
+        },
+        {
+          "name": "sponsorship",
+          "type": "text enum"
+        },
+        {
+          "name": "federal_state",
+          "type": "text"
+        },
+        {
+          "name": "city",
+          "type": "text"
+        },
+        {
+          "name": "website",
+          "type": "text"
+        },
+        {
+          "name": "hochschulkompass_url",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "text enum"
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "runs.id"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "programmes",
+      "label": "programmes",
+      "sublabel": "master's programmes + verified status",
+      "tag": "Catalogue",
+      "row": 1,
+      "col": 1,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 58,
+          "end_line": 77,
+          "label": "programmes"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "institution_id",
+          "type": "uuid",
+          "key": [
+            "fk",
+            "uk"
+          ],
+          "references": "institutions.id"
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "name_original",
+          "type": "text"
+        },
+        {
+          "name": "name_en",
+          "type": "text"
+        },
+        {
+          "name": "degree",
+          "type": "text"
+        },
+        {
+          "name": "kind",
+          "type": "text enum"
+        },
+        {
+          "name": "languages",
+          "type": "text[]"
+        },
+        {
+          "name": "duration_semesters",
+          "type": "int"
+        },
+        {
+          "name": "programme_ects",
+          "type": "int"
+        },
+        {
+          "name": "programme_url",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "text enum"
+        },
+        {
+          "name": "confidence",
+          "type": "text enum"
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "next_check_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "runs.id"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "sources",
+      "label": "sources",
+      "sublabel": "snapshot of each official page / PDF",
+      "tag": "Sources",
+      "row": 0,
+      "col": 2,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 38,
+          "end_line": 55,
+          "label": "sources"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "final_url",
+          "type": "text"
+        },
+        {
+          "name": "kind",
+          "type": "text enum"
+        },
+        {
+          "name": "institution_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "institutions.id"
+        },
+        {
+          "name": "title",
+          "type": "text"
+        },
+        {
+          "name": "language",
+          "type": "text"
+        },
+        {
+          "name": "document_date",
+          "type": "date"
+        },
+        {
+          "name": "valid_from",
+          "type": "date"
+        },
+        {
+          "name": "fetched_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "http_status",
+          "type": "int"
+        },
+        {
+          "name": "sha256",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "storage_path",
+          "type": "text"
+        },
+        {
+          "name": "text_path",
+          "type": "text"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "runs.id"
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "label": "evidence",
+      "sublabel": "verbatim quote proving a value",
+      "tag": "Proof",
+      "row": 1,
+      "col": 2,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 119,
+          "end_line": 130,
+          "label": "evidence"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "programme_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "programmes.id"
+        },
+        {
+          "name": "field",
+          "type": "text",
+          "key": "fk",
+          "references": "fields.name"
+        },
+        {
+          "name": "extraction_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "extractions.id"
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "sources.id"
+        },
+        {
+          "name": "locator",
+          "type": "text"
+        },
+        {
+          "name": "quote",
+          "type": "text"
+        },
+        {
+          "name": "quote_translation_en",
+          "type": "text"
+        },
+        {
+          "name": "quote_found",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "extractions",
+      "label": "extractions",
+      "sublabel": "raw output of pass 1, 2, 3",
+      "tag": "Extraction",
+      "row": 0,
+      "col": 3,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 91,
+          "end_line": 101,
+          "label": "extractions"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "programme_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "programmes.id"
+        },
+        {
+          "name": "field",
+          "type": "text",
+          "key": "fk",
+          "references": "fields.name"
+        },
+        {
+          "name": "pass",
+          "type": "smallint"
+        },
+        {
+          "name": "value",
+          "type": "jsonb"
+        },
+        {
+          "name": "status",
+          "type": "text enum"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "runs.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "requirements",
+      "label": "requirements",
+      "sublabel": "final value per programme + field",
+      "tag": "Extraction",
+      "row": 1,
+      "col": 3,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 105,
+          "end_line": 116,
+          "label": "requirements"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "programme_id",
+          "type": "uuid",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "programmes.id"
+        },
+        {
+          "name": "field",
+          "type": "text",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "fields.name"
+        },
+        {
+          "name": "value",
+          "type": "jsonb"
+        },
+        {
+          "name": "status",
+          "type": "text enum"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "runs.id"
+        }
+      ]
+    },
+    {
+      "id": "fields",
+      "label": "fields",
+      "sublabel": "the 19 requirement fields",
+      "tag": "Vocabulary",
+      "row": 0,
+      "col": 4,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 82,
+          "end_line": 89,
+          "label": "fields"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "name",
+          "type": "text",
+          "key": "pk"
+        }
+      ]
+    },
+    {
+      "id": "review_queue",
+      "label": "review_queue",
+      "sublabel": "items a human must decide",
+      "tag": "Review",
+      "row": 1,
+      "col": 4,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 133,
+          "end_line": 145,
+          "label": "review_queue"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "programme_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "programmes.id"
+        },
+        {
+          "name": "institution_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "institutions.id"
+        },
+        {
+          "name": "field",
+          "type": "text",
+          "key": "fk",
+          "references": "fields.name"
+        },
+        {
+          "name": "reason",
+          "type": "text"
+        },
+        {
+          "name": "details",
+          "type": "jsonb"
+        },
+        {
+          "name": "status",
+          "type": "text enum"
+        },
+        {
+          "name": "resolution",
+          "type": "jsonb"
+        },
+        {
+          "name": "resolved_by",
+          "type": "text"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "prog_inst",
+      "from": "programmes",
+      "to": "institutions",
+      "label": "offered by",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "src_inst",
+      "from": "sources",
+      "to": "institutions",
+      "label": "published by",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "ev_src",
+      "from": "evidence",
+      "to": "sources",
+      "label": "quotes",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "ev_prog",
+      "from": "evidence",
+      "to": "programmes",
+      "label": "proves",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "ev_ext",
+      "from": "evidence",
+      "to": "extractions",
+      "label": "backs",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "ev_fields",
+      "from": "evidence",
+      "to": "fields",
+      "label": "for field",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toSide": "top"
+    },
+    {
+      "id": "ext_prog",
+      "from": "extractions",
+      "to": "programmes",
+      "label": "about",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "ext_fields",
+      "from": "extractions",
+      "to": "fields",
+      "label": "for field",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toSide": "left"
+    },
+    {
+      "id": "req_prog",
+      "from": "requirements",
+      "to": "programmes",
+      "label": "final for",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "identifying": true
+    },
+    {
+      "id": "req_fields",
+      "from": "requirements",
+      "to": "fields",
+      "label": "for field",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "identifying": true,
+      "toSide": "bottom"
+    },
+    {
+      "id": "rq_prog",
+      "from": "review_queue",
+      "to": "programmes",
+      "label": "about",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "rq_inst",
+      "from": "review_queue",
+      "to": "institutions",
+      "label": "about",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "rq_fields",
+      "from": "review_queue",
+      "to": "fields",
+      "label": "for field",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false,
+      "toSide": "bottom"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "runs: audit trail",
+      "items": [
+        "institutions, programmes, sources, extractions and requirements each carry run_id \u2192 runs.id (many rows to one run), so every row can be traced to the agent run that wrote it",
+        "Those five links are listed here instead of drawn, to keep the diagram readable"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Verified guard",
+      "items": [
+        "Trigger assert_verifiable() refuses programmes.status = 'verified' unless all 19 requirements exist, none is ambiguous/conflict, every stated value has evidence with quote_found, and no review item is open"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Unique rules",
+      "items": [
+        "sources: (url, sha256)",
+        "programmes: (institution_id, slug)",
+        "requirements: (programme_id, field)"
+      ]
+    }
+  ]
+}

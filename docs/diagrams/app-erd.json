@@ -1,0 +1,731 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Kompass \u00b7 App Database Tables",
+    "subtitle": "backend/src/db/schema.ts (Postgres via Drizzle)",
+    "locale": "en",
+    "quality_profile": "standard",
+    "output": ".archify/erd-kompass-20261212-1612/app-erd.html",
+    "repository": {
+      "url": "https://github.com/Saisandeep2003/Kompass.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "0641c4ba16f694db1fa1f82a824459a1eec5344a"
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 72,
+    "gapY": 40
+  },
+  "entities": [
+    {
+      "id": "profiles",
+      "label": "profiles",
+      "sublabel": "one per student: degree, grades, tests",
+      "tag": "Student data",
+      "row": 0,
+      "col": 0,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 33,
+          "end_line": 59,
+          "label": "profiles"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "users.id"
+        },
+        {
+          "name": "degree_country",
+          "type": "text"
+        },
+        {
+          "name": "degree_name",
+          "type": "text"
+        },
+        {
+          "name": "degree_field",
+          "type": "text"
+        },
+        {
+          "name": "university",
+          "type": "text"
+        },
+        {
+          "name": "degree_years",
+          "type": "integer"
+        },
+        {
+          "name": "total_credits",
+          "type": "real"
+        },
+        {
+          "name": "credit_system",
+          "type": "text enum"
+        },
+        {
+          "name": "grade_value",
+          "type": "real"
+        },
+        {
+          "name": "grade_max",
+          "type": "real"
+        },
+        {
+          "name": "grade_min",
+          "type": "real"
+        },
+        {
+          "name": "ielts_overall",
+          "type": "real"
+        },
+        {
+          "name": "ielts_listening",
+          "type": "real"
+        },
+        {
+          "name": "ielts_reading",
+          "type": "real"
+        },
+        {
+          "name": "ielts_writing",
+          "type": "real"
+        },
+        {
+          "name": "ielts_speaking",
+          "type": "real"
+        },
+        {
+          "name": "toefl_total",
+          "type": "integer"
+        },
+        {
+          "name": "german_level",
+          "type": "text"
+        },
+        {
+          "name": "english_medium_degree",
+          "type": "boolean"
+        },
+        {
+          "name": "aps_status",
+          "type": "text enum"
+        },
+        {
+          "name": "gre_total",
+          "type": "integer"
+        },
+        {
+          "name": "work_experience_months",
+          "type": "integer"
+        },
+        {
+          "name": "target_intake",
+          "type": "text"
+        },
+        {
+          "name": "preferred_fields",
+          "type": "jsonb"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "courses",
+      "label": "courses",
+      "sublabel": "transcript courses \u2192 ECTS by area",
+      "tag": "Student data",
+      "row": 1,
+      "col": 0,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 61,
+          "end_line": 74,
+          "label": "courses"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "credits",
+          "type": "real"
+        },
+        {
+          "name": "grade",
+          "type": "text"
+        },
+        {
+          "name": "area",
+          "type": "text"
+        },
+        {
+          "name": "semester",
+          "type": "integer"
+        },
+        {
+          "name": "position",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "id": "documents",
+      "label": "documents",
+      "sublabel": "uploads + extracted JSON",
+      "tag": "Student data",
+      "row": 2,
+      "col": 0,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 76,
+          "end_line": 93,
+          "label": "documents"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "type",
+          "type": "text"
+        },
+        {
+          "name": "file_name",
+          "type": "text"
+        },
+        {
+          "name": "mime_type",
+          "type": "text"
+        },
+        {
+          "name": "size_bytes",
+          "type": "integer"
+        },
+        {
+          "name": "storage_key",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "text enum"
+        },
+        {
+          "name": "extracted",
+          "type": "jsonb"
+        },
+        {
+          "name": "extraction_method",
+          "type": "text"
+        },
+        {
+          "name": "error",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "label": "users",
+      "sublabel": "login identity + role",
+      "tag": "Accounts",
+      "row": 0,
+      "col": 1,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 8,
+          "end_line": 19,
+          "label": "users"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "password_hash",
+          "type": "text"
+        },
+        {
+          "name": "role",
+          "type": "text enum"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "sessions",
+      "label": "sessions",
+      "sublabel": "one row per login (JWT jti)",
+      "tag": "Accounts",
+      "row": 1,
+      "col": 1,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 21,
+          "end_line": 31,
+          "label": "sessions"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "text (jti)",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "user_agent",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "applications",
+      "label": "applications",
+      "sublabel": "shortlist + application tracker",
+      "tag": "Student activity",
+      "row": 0,
+      "col": 2,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 146,
+          "end_line": 159,
+          "label": "applications"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "key": [
+            "fk",
+            "uk"
+          ],
+          "references": "users.id"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "key": [
+            "fk",
+            "uk"
+          ],
+          "references": "programs.id"
+        },
+        {
+          "name": "stage",
+          "type": "text enum"
+        },
+        {
+          "name": "notes",
+          "type": "text"
+        },
+        {
+          "name": "checklist",
+          "type": "jsonb"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "chat_messages",
+      "label": "chat_messages",
+      "sublabel": "assistant conversation",
+      "tag": "Student activity",
+      "row": 1,
+      "col": 2,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 161,
+          "end_line": 171,
+          "label": "chat_messages"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "role",
+          "type": "text enum"
+        },
+        {
+          "name": "content",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "universities",
+      "label": "universities",
+      "sublabel": "213 institutions + portal monitor",
+      "tag": "Catalogue",
+      "row": 0,
+      "col": 3,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 95,
+          "end_line": 123,
+          "label": "universities"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "english_name",
+          "type": "text"
+        },
+        {
+          "name": "city",
+          "type": "text"
+        },
+        {
+          "name": "state",
+          "type": "text"
+        },
+        {
+          "name": "state_code",
+          "type": "text"
+        },
+        {
+          "name": "type",
+          "type": "text"
+        },
+        {
+          "name": "sponsor",
+          "type": "text"
+        },
+        {
+          "name": "website",
+          "type": "text"
+        },
+        {
+          "name": "admission_url",
+          "type": "text"
+        },
+        {
+          "name": "link_status",
+          "type": "text"
+        },
+        {
+          "name": "application_route",
+          "type": "text"
+        },
+        {
+          "name": "tuition_non_eu",
+          "type": "text"
+        },
+        {
+          "name": "notes",
+          "type": "text"
+        },
+        {
+          "name": "last_verified",
+          "type": "text"
+        },
+        {
+          "name": "portal_hash",
+          "type": "text"
+        },
+        {
+          "name": "portal_status",
+          "type": "integer"
+        },
+        {
+          "name": "portal_checked_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "portal_changed_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "notion_page_id",
+          "type": "text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "programs",
+      "label": "programs",
+      "sublabel": "master's programmes the engine matches",
+      "tag": "Catalogue",
+      "row": 1,
+      "col": 3,
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 125,
+          "end_line": 144,
+          "label": "programs"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "university_id",
+          "type": "uuid",
+          "key": [
+            "fk",
+            "uk"
+          ],
+          "references": "universities.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "degree",
+          "type": "text"
+        },
+        {
+          "name": "field",
+          "type": "text"
+        },
+        {
+          "name": "language",
+          "type": "text"
+        },
+        {
+          "name": "semesters",
+          "type": "integer"
+        },
+        {
+          "name": "intakes",
+          "type": "text"
+        },
+        {
+          "name": "deadline_non_eu",
+          "type": "text"
+        },
+        {
+          "name": "tuition_per_semester",
+          "type": "integer"
+        },
+        {
+          "name": "url",
+          "type": "text"
+        },
+        {
+          "name": "verified",
+          "type": "jsonb"
+        },
+        {
+          "name": "requirements",
+          "type": "jsonb"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "profiles_users",
+      "from": "profiles",
+      "to": "users",
+      "label": "profile of",
+      "fromCardinality": "one",
+      "toCardinality": "one",
+      "identifying": true
+    },
+    {
+      "id": "courses_users",
+      "from": "courses",
+      "to": "users",
+      "label": "taken by",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "documents_users",
+      "from": "documents",
+      "to": "users",
+      "label": "uploaded by",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "sessions_users",
+      "from": "sessions",
+      "to": "users",
+      "label": "logs in",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "applications_users",
+      "from": "applications",
+      "to": "users",
+      "label": "tracked by",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "chat_users",
+      "from": "chat_messages",
+      "to": "users",
+      "label": "sent by",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "applications_programs",
+      "from": "applications",
+      "to": "programs",
+      "label": "targets",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "programs_universities",
+      "from": "programs",
+      "to": "universities",
+      "label": "offered by",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Delete cascades",
+      "items": [
+        "Deleting a user removes their sessions, profile, courses, documents, applications and chat (GDPR delete)",
+        "Deleting a university removes its programs and any applications to them"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Unique rules",
+      "items": [
+        "users.email is unique",
+        "One application per (user_id, program_id)",
+        "One program name per university"
+      ]
+    }
+  ]
+}

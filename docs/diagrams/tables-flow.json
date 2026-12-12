@@ -1,0 +1,458 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Kompass \u00b7 How Data Moves Through the Tables",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": ".archify/erd-kompass-20261212-1612/tables-flow.html",
+    "repository": {
+      "url": "https://github.com/Saisandeep2003/Kompass.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "0641c4ba16f694db1fa1f82a824459a1eec5344a"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Student action"
+        },
+        "database": {
+          "label": "Table(s)"
+        },
+        "security": {
+          "label": "Human review"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "action",
+      "label": "Student does (Kompass app)"
+    },
+    {
+      "id": "app",
+      "label": "App tables \u00b7 student data"
+    },
+    {
+      "id": "catalogue",
+      "label": "App tables \u00b7 catalogue"
+    },
+    {
+      "id": "ingest",
+      "label": "Ingest tables \u00b7 data agent"
+    },
+    {
+      "id": "review",
+      "label": "Human review",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "signup",
+    "upload",
+    "apply",
+    "matches",
+    "shortlist",
+    "ask"
+  ],
+  "nodes": [
+    {
+      "id": "signup",
+      "lane": "action",
+      "col": 0,
+      "type": "frontend",
+      "label": "Sign up / log in",
+      "sublabel": "register, login"
+    },
+    {
+      "id": "upload",
+      "lane": "action",
+      "col": 1,
+      "type": "frontend",
+      "label": "Upload a document",
+      "sublabel": "IELTS, transcript"
+    },
+    {
+      "id": "apply",
+      "lane": "action",
+      "col": 2,
+      "type": "frontend",
+      "label": "Apply to profile",
+      "sublabel": "confirm extracted data"
+    },
+    {
+      "id": "matches",
+      "lane": "action",
+      "col": 3,
+      "type": "frontend",
+      "label": "See matches + gaps",
+      "sublabel": "engine runs on read"
+    },
+    {
+      "id": "shortlist",
+      "lane": "action",
+      "col": 4,
+      "type": "frontend",
+      "label": "Shortlist programme",
+      "sublabel": "track stage, notes"
+    },
+    {
+      "id": "ask",
+      "lane": "action",
+      "col": 5,
+      "type": "frontend",
+      "label": "Ask the assistant",
+      "sublabel": "chat"
+    },
+    {
+      "id": "t_users",
+      "lane": "app",
+      "col": 0,
+      "type": "database",
+      "label": "users + sessions",
+      "sublabel": "account, one row per login",
+      "href": "app-erd.html",
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 8,
+          "end_line": 31,
+          "label": "users, sessions"
+        }
+      ]
+    },
+    {
+      "id": "t_docs",
+      "lane": "app",
+      "col": 1,
+      "type": "database",
+      "label": "documents",
+      "sublabel": "file + extracted JSON",
+      "href": "app-erd.html",
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 76,
+          "end_line": 93,
+          "label": "documents"
+        }
+      ]
+    },
+    {
+      "id": "t_profile",
+      "lane": "app",
+      "col": 2,
+      "type": "database",
+      "label": "profiles + courses",
+      "sublabel": "grades, tests, ECTS",
+      "href": "app-erd.html",
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 33,
+          "end_line": 74,
+          "label": "profiles, courses"
+        }
+      ]
+    },
+    {
+      "id": "t_apps",
+      "lane": "app",
+      "col": 4,
+      "type": "database",
+      "label": "applications",
+      "sublabel": "user \u00d7 program",
+      "href": "app-erd.html",
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 146,
+          "end_line": 159,
+          "label": "applications"
+        }
+      ]
+    },
+    {
+      "id": "t_chat",
+      "lane": "app",
+      "col": 5,
+      "type": "database",
+      "label": "chat_messages",
+      "sublabel": "conversation history",
+      "href": "app-erd.html",
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 161,
+          "end_line": 171,
+          "label": "chat_messages"
+        }
+      ]
+    },
+    {
+      "id": "t_programs",
+      "lane": "catalogue",
+      "col": 3,
+      "type": "database",
+      "label": "programs + universities",
+      "sublabel": "what students match against",
+      "href": "app-erd.html",
+      "sources": [
+        {
+          "path": "backend/src/db/schema.ts",
+          "line": 95,
+          "end_line": 144,
+          "label": "universities, programs"
+        }
+      ]
+    },
+    {
+      "id": "i_runs",
+      "lane": "ingest",
+      "col": 0,
+      "type": "database",
+      "label": "runs",
+      "sublabel": "one per work unit",
+      "href": "ingest-erd.html",
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 11,
+          "end_line": 19,
+          "label": "runs"
+        }
+      ]
+    },
+    {
+      "id": "i_cat",
+      "lane": "ingest",
+      "col": 1,
+      "type": "database",
+      "label": "institutions + programmes",
+      "sublabel": "census + programme lists",
+      "href": "ingest-erd.html",
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 21,
+          "end_line": 77,
+          "label": "institutions, programmes"
+        }
+      ]
+    },
+    {
+      "id": "i_src",
+      "lane": "ingest",
+      "col": 2,
+      "type": "database",
+      "label": "sources",
+      "sublabel": "page/PDF snapshots",
+      "href": "ingest-erd.html",
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 38,
+          "end_line": 55,
+          "label": "sources"
+        }
+      ]
+    },
+    {
+      "id": "i_ext",
+      "lane": "ingest",
+      "col": 3,
+      "type": "database",
+      "label": "extractions + evidence",
+      "sublabel": "passes 1\u20133, quotes",
+      "href": "ingest-erd.html",
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 91,
+          "end_line": 130,
+          "label": "extractions, evidence"
+        }
+      ]
+    },
+    {
+      "id": "i_req",
+      "lane": "ingest",
+      "col": 4,
+      "type": "database",
+      "label": "requirements",
+      "sublabel": "final value per field",
+      "href": "ingest-erd.html",
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 105,
+          "end_line": 116,
+          "label": "requirements"
+        }
+      ],
+      "tag": "verified guard"
+    },
+    {
+      "id": "i_review",
+      "lane": "review",
+      "col": 4,
+      "type": "security",
+      "label": "review_queue",
+      "sublabel": "conflicts, changes",
+      "href": "ingest-erd.html",
+      "sources": [
+        {
+          "path": "data-agent/supabase/0001_ingest.sql",
+          "line": 133,
+          "end_line": 145,
+          "label": "review_queue"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "m1",
+      "from": "signup",
+      "to": "upload",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "upload",
+      "to": "apply",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m3",
+      "from": "apply",
+      "to": "matches",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m4",
+      "from": "matches",
+      "to": "shortlist",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m5",
+      "from": "shortlist",
+      "to": "ask",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w1",
+      "from": "signup",
+      "to": "t_users",
+      "label": "creates"
+    },
+    {
+      "id": "w2",
+      "from": "upload",
+      "to": "t_docs",
+      "label": "stores"
+    },
+    {
+      "id": "r1",
+      "from": "t_docs",
+      "to": "apply",
+      "label": "extracted fields"
+    },
+    {
+      "id": "w3",
+      "from": "apply",
+      "to": "t_profile",
+      "label": "fills"
+    },
+    {
+      "id": "r2",
+      "from": "t_profile",
+      "to": "matches",
+      "label": "applicant"
+    },
+    {
+      "id": "r3",
+      "from": "t_programs",
+      "to": "matches",
+      "label": "programmes"
+    },
+    {
+      "id": "w4",
+      "from": "shortlist",
+      "to": "t_apps",
+      "label": "adds"
+    },
+    {
+      "id": "w5",
+      "from": "ask",
+      "to": "t_chat",
+      "label": "saves"
+    },
+    {
+      "id": "a1",
+      "from": "i_runs",
+      "to": "i_cat",
+      "label": "work unit"
+    },
+    {
+      "id": "a2",
+      "from": "i_cat",
+      "to": "i_src",
+      "label": "fetch"
+    },
+    {
+      "id": "a3",
+      "from": "i_src",
+      "to": "i_ext",
+      "label": "quote"
+    },
+    {
+      "id": "a4",
+      "from": "i_ext",
+      "to": "i_req",
+      "label": "all checks pass"
+    },
+    {
+      "id": "a5",
+      "from": "i_ext",
+      "to": "i_review",
+      "label": "disagree",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "a6",
+      "from": "i_review",
+      "to": "i_req",
+      "label": "approve",
+      "variant": "security"
+    },
+    {
+      "id": "p1",
+      "from": "i_req",
+      "to": "t_programs",
+      "label": "promote (planned)",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Click a table",
+      "items": [
+        "App tables open the app database diagram (every column)",
+        "Ingest tables open the data agent's diagram"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Not built yet",
+      "items": [
+        "Promotion from ingest.requirements into programs: verified data does not reach the app yet"
+      ]
+    }
+  ]
+}

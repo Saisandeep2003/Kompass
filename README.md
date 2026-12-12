@@ -38,6 +38,34 @@ Click any diagram to open its interactive version (zoom, hover for details, clic
   </picture>
 </a>
 
+## Database tables
+
+Both databases run on Postgres: the app tables (`backend/src/db/schema.ts`) and the data agent's `ingest` schema (`data-agent/supabase/0001_ingest.sql`).
+
+### How data moves through the tables
+<a href="https://saisandeep2003.github.io/Kompass/diagrams/tables-flow.html">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/images/tables-flow-dark.svg">
+    <img alt="Which tables each student action and each data-agent step writes or reads, and the planned promotion from ingest.requirements into programs" src="docs/diagrams/images/tables-flow-light.svg" width="100%">
+  </picture>
+</a>
+
+### App database (every column)
+<a href="https://saisandeep2003.github.io/Kompass/diagrams/app-erd.html">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/images/app-erd-dark.svg">
+    <img alt="App database ERD: users, sessions, profiles, courses, documents, applications, chat_messages, universities, programs" src="docs/diagrams/images/app-erd-light.svg" width="100%">
+  </picture>
+</a>
+
+### Data agent ingest database (every column)
+<a href="https://saisandeep2003.github.io/Kompass/diagrams/ingest-erd.html">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/images/ingest-erd-dark.svg">
+    <img alt="Ingest schema ERD: runs, institutions, programmes, sources, evidence, extractions, requirements, fields, review_queue" src="docs/diagrams/images/ingest-erd-light.svg" width="100%">
+  </picture>
+</a>
+
 `backend/FILES.md` and `frontend/FILES.md` give a one-line purpose for every file.
 
 ## Run locally
