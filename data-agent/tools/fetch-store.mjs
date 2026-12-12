@@ -9,7 +9,7 @@
 //   • robots.txt is checked for "KompassDataAgent" (falls back to "*"); disallowed → exit 3
 //   • at most one request per host per MIN_INTERVAL_MS (default 1000), or Crawl-delay if larger,
 //     enforced across processes with a lock in AGENT_STATE_DIR
-//   • User-Agent: KompassDataAgent/1.0 (+mailto:<KOMPASS_OPS_EMAIL>)
+//   • User-Agent: KompassDataAgent/1.0, plus (+<KOMPASS_CONTACT>) when set (an email or a URL)
 //   • raw bytes → sources/<sha256>.<ext>, plain text → sources/<sha256>.txt
 //     (Supabase Storage in DB mode, plus a local copy the agent can read in both modes)
 //   • one row in ingest.sources (or local-ingest/sources.json)
@@ -38,10 +38,12 @@ function args() {
 }
 
 function userAgent() {
-  if (!env.opsEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(env.opsEmail)) {
-    die("set KOMPASS_OPS_EMAIL to a real contact address (it goes into the User-Agent so site owners can reach you)", 2);
-  }
-  return `${AGENT_TOKEN}/1.0 (+mailto:${env.opsEmail})`;
+  // A contact lets a site's admins reach you instead of blocking an unknown bot. Optional, but recommended.
+  const c = env.contact;
+  if (!c) return `${AGENT_TOKEN}/1.0`;
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) return `${AGENT_TOKEN}/1.0 (+mailto:${c})`;
+  if (/^https?:\/\/\S+$/.test(c)) return `${AGENT_TOKEN}/1.0 (+${c})`;
+  die(`KOMPASS_CONTACT must be an email address or an http(s) URL, got "${c}"`, 2);
 }
 
 // ---------- per-host throttle (cross-process) ----------
@@ -121,7 +123,10 @@ async function robotsFor(origin, ua) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (fs.existsSync(file)) {
     const cached = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (Date.now() - cached.fetchedAt < 24 * 3600_000) return cached;
+    // A real robots.txt answer is kept for 24 h; "unreachable" (network error or 5xx) only for 10 min,
+    // so a short outage does not lock a site out for a day.
+    const failed = cached.status === 0 || cached.status >= 500;
+    if (Date.now() - cached.fetchedAt < (failed ? 10 * 60_000 : 24 * 3600_000)) return cached;
   }
   let result;
   await withHostLock(host, async () => {

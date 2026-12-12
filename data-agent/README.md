@@ -33,7 +33,7 @@ data-agent/
 ## Setup
 
 1. Install Node 20+, then run `cd data-agent && npm install`.
-2. Run `cp .env.example .env` and set `KOMPASS_OPS_EMAIL` to a real address.
+2. If you have no `.env` yet, run `cp .env.example .env`. If you already have one, add the variables from `.env.example` that it lacks. `KOMPASS_CONTACT` is optional.
 3. **For a local trial, stop here.** For your own Postgres:
    1. Apply the schema: `psql "$DATABASE_URL" -f supabase/0001_ingest.sql`.
    2. Put `DATABASE_URL` in `.env`, plus `PGSSLMODE=disable` for a local server without TLS.

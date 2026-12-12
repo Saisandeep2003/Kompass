@@ -24,13 +24,24 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL || "",
   supabaseUrl: (process.env.SUPABASE_URL || "").replace(/\/$/, ""),
   serviceKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "",
-  opsEmail: process.env.KOMPASS_OPS_EMAIL || "",
+  // Optional contact put in the User-Agent so site owners can reach you: an email or a URL (e.g. your GitHub repo).
+  contact: (process.env.KOMPASS_CONTACT || process.env.KOMPASS_OPS_EMAIL || "").trim(),
   localDir: path.resolve(process.env.LOCAL_DIR || "local-ingest"),
   stateDir: path.resolve(process.env.AGENT_STATE_DIR || path.join(os.homedir(), ".kompass-agent")),
   minIntervalMs: Number(process.env.MIN_INTERVAL_MS || 1000),
   agentVersion: process.env.AGENT_VERSION || "kompass-data-agent/1.0",
 };
-export const dbMode = () => Boolean(env.databaseUrl);
+// DB mode: DATABASE_URL, or the standard Postgres variables (PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD).
+export const dbMode = () => Boolean(env.databaseUrl || process.env.PGHOST || process.env.PGDATABASE);
+
+/** Where the database lives, for choosing TLS: localhost and unix sockets need none by default. */
+export function dbHost() {
+  if (env.databaseUrl) {
+    try { return new URL(env.databaseUrl).hostname || "localhost"; } catch { return ""; }
+  }
+  return process.env.PGHOST || "localhost";
+}
+const isLocalHost = (h) => ["localhost", "127.0.0.1", "::1", "[::1]", ""].includes(h) || h.startsWith("/");
 
 export function die(msg, code = 1) {
   process.stderr.write(JSON.stringify({ ok: false, error: msg }) + "\n");
@@ -86,13 +97,16 @@ export async function db() {
   if (!dbMode()) throw new Error("db() called in local mode");
   if (!pool) {
     const { default: pg } = await import("pg");
-    const ssl =
-      process.env.PGSSLMODE === "disable"
-        ? false
-        : process.env.PGSSLROOTCERT
-          ? { ca: fs.readFileSync(process.env.PGSSLROOTCERT, "utf8") }
-          : { rejectUnauthorized: false };
-    pool = new pg.Pool({ connectionString: env.databaseUrl, ssl, max: 2 });
+    // TLS: PGSSLMODE wins; otherwise none for a local server, encrypted for a remote one (Supabase etc.).
+    const mode = (process.env.PGSSLMODE || "").toLowerCase();
+    const wantTls = mode ? mode !== "disable" : !isLocalHost(dbHost());
+    const ssl = !wantTls
+      ? false
+      : process.env.PGSSLROOTCERT
+        ? { ca: fs.readFileSync(process.env.PGSSLROOTCERT, "utf8") }
+        : { rejectUnauthorized: false };
+    // Without DATABASE_URL, node-postgres reads PGHOST, PGPORT, PGDATABASE, PGUSER and PGPASSWORD itself.
+    pool = new pg.Pool({ connectionString: env.databaseUrl || undefined, ssl, max: 2 });
   }
   return pool;
 }
