@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+.next/
+dist/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local data
+backend/data/pglite/
+backend/storage/
+data-agent/local-ingest/
+.archify/
+
+# Secrets: only .env.example files belong in git
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

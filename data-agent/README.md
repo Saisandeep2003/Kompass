@@ -1,0 +1,83 @@
+# Kompass admissions data agent
+
+An LLM agent collects master's admission requirements from official university sources. Small local tools do the parts an LLM must not be trusted with: polite fetching, file storage, database writes and the evidence checks.
+
+```
+data-agent/
+├── AGENT_PROMPT.md            system prompt for the agent
+├── supabase/0001_ingest.sql   ingest schema, DB guard trigger, private "sources" bucket
+├── tools/
+│   ├── fetch-store.mjs        robots.txt, 1 req/s per host, contact User-Agent, sha256, Storage upload, PDF/HTML → text
+│   ├── ingest.mjs             validated writes: institution, programme, pass, final, review
+│   ├── verify.mjs             quote-found check, range checks, pass-1 vs pass-2 agreement
+│   ├── work-unit.mjs          creates work units (minimal orchestrator) and files run reports
+│   ├── seed-institutions.mjs  loads the 213 universities from backend/data/universities.json
+│   └── lib.mjs                shared helpers
+├── .env.example
+└── package.json
+```
+
+## Two modes
+
+| | Local trial | Supabase |
+|---|---|---|
+| Turned on by | `DATABASE_URL` empty | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` set |
+| Rows | JSON files in `local-ingest/` (same shape as the tables) | `ingest` schema |
+| Source files | `local-ingest/sources/` | Storage bucket `sources`, plus a local copy in `~/.kompass-agent/sources/` |
+| Verified guard | same rule, applied by `ingest.mjs final` | the same rule, also enforced by a database trigger |
+
+## Setup
+
+1. Install Node 20+, then run `cd data-agent && npm install`.
+2. Run `cp .env.example .env` and set `KOMPASS_OPS_EMAIL` to a real address.
+3. **For a local trial, stop here.** For Supabase:
+   1. Create a project in an EU region (Frankfurt).
+   2. Apply the schema, either with `psql "$DATABASE_URL" -f supabase/0001_ingest.sql` or by pasting the file into the SQL editor.
+   3. Fill in `DATABASE_URL` (the session-pooler string), `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env`.
+
+## First run (the Kompass app does not need to be running)
+
+The agent collects the data itself from university websites. You only give it a starting list and one work unit at a time.
+
+```bash
+# 1. Starting list: the 213 universities already in backend/data/universities.json
+node tools/seed-institutions.mjs
+
+# 2. Ask the agent to list one university's English-taught master's programmes
+node tools/work-unit.mjs new programmes --institution technical-university-of-munich --language en
+#    → paste the printed JSON into the agent, together with AGENT_PROMPT.md
+
+# 3. Then collect the requirements, one programme per run
+node tools/work-unit.mjs next requirements --institution technical-university-of-munich
+```
+
+The agent then runs `fetch-store` → `ingest pass` (×2, the second in a fresh sub-agent) → `verify` → (`ingest pass` 3) → `ingest final` → `work-unit finish`.
+
+## Input files for `ingest.mjs`
+
+| Command | Shape |
+|---|---|
+| `institution` | `{slug, name_de, name_en?, type, sponsorship, federal_state, city?, website, hochschulkompass_url?, status?, run_id?}` or an array |
+| `programme` | `{institution_slug, slug, name_original, name_en?, degree, kind?, languages[], duration_semesters?, programme_ects?, programme_url?, status?, run_id?}` or an array |
+| `pass` | `{programme_id, run_id, pass: 1\|2\|3, fields:[{field, status, value, note?, evidence:[{source_sha256, quote, locator?, quote_translation_en?}]}]}`. Passes 1 and 2 must contain all 19 fields. |
+| `final` | `{programme_id, run_id, confidence, next_check_at?, fields:[{field, status, value, note?}]}`. The tool sets `verified` or `needs_review`. |
+| `review` | `{programme_id?, institution_slug?, field?, reason, details?}` |
+
+## What was tested
+
+The tools were run end to end against a fake university site, a fake Storage server and an embedded Postgres loaded with `0001_ingest.sql`, in both modes. The tests confirmed:
+- A robots.txt-disallowed URL was refused.
+- Requests to the same host were spaced about a second apart.
+- The User-Agent carried the contact address.
+- PDF text was kept with page markers.
+- A made-up quote was dropped by the quote check.
+- A disagreement between passes and an impossible IELTS 6.3 were flagged.
+- The programme reached `verified` only after adjudication.
+- The database trigger refused a direct `verified` insert.
+- A `conflict` field kept the programme in `needs_review`.
+
+## Known limits
+
+- Pages that render their content with JavaScript, and scanned PDFs, produce little text. The tool warns, and the agent must find another official source.
+- The throttle works per machine, not across several machines.
+- Local-mode JSON is not imported into Supabase automatically yet.

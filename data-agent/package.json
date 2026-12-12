@@ -1,0 +1,17 @@
+{
+  "name": "kompass-data-agent-tools",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "fetch": "node tools/fetch-store.mjs",
+    "ingest": "node tools/ingest.mjs",
+    "verify": "node tools/verify.mjs",
+    "unit": "node tools/work-unit.mjs"
+  },
+  "dependencies": {
+    "html-to-text": "^9.0.5",
+    "pg": "^8.13.0",
+    "unpdf": "^1.0.0"
+  }
+}

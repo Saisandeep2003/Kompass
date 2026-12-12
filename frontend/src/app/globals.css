@@ -1,0 +1,98 @@
+@import "@fontsource-variable/fraunces";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Surfaces — warm paper, ink text (AAA body contrast) */
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #efece4;
+  --line: #e3dfd4;
+  --ink: #16161b;      /* 17.4:1 on bg */
+  --ink-2: #45454f;    /* 9.0:1 */
+  --ink-3: #66666f;    /* 5.4:1 */
+
+  /* Brand */
+  --primary: #1f3a93;  /* deep "Kompass blue" — 9.6:1 white text */
+  --primary-soft: #e6ebfa;
+  --primary-ink: #172c70;
+  --accent: #e2a21b;   /* amber needle */
+  --accent-soft: #fbf0d6;
+
+  /* Data & status (validated palette; status always paired with icon + label) */
+  --data: #257de0;
+  --good: #0aac23;  --good-ink: #006c10;  --good-soft: #e3f6e6;
+  --warn: #fbb315;  --warn-ink: #7a4f00;  --warn-soft: #fff3d6;
+  --bad: #dc3c3d;   --bad-ink: #a11f20;   --bad-soft: #fde6e6;
+
+  /* RGB channels for Tailwind alpha modifiers */
+  --bg-rgb: 246 244 239;
+  --surface-rgb: 255 255 255;
+  --surface-2-rgb: 239 236 228;
+  --line-rgb: 227 223 212;
+  --ink-rgb: 22 22 27;
+  --ink-2-rgb: 69 69 79;
+  --ink-3-rgb: 102 102 111;
+  --primary-rgb: 31 58 147;
+  --primary-soft-rgb: 230 235 250;
+  --primary-ink-rgb: 23 44 112;
+  --accent-rgb: 226 162 27;
+  --accent-soft-rgb: 251 240 214;
+  --data-rgb: 37 125 224;
+  --good-rgb: 10 172 35;
+  --good-ink-rgb: 0 108 16;
+  --good-soft-rgb: 227 246 230;
+  --warn-rgb: 251 179 21;
+  --warn-ink-rgb: 122 79 0;
+  --warn-soft-rgb: 255 243 214;
+  --bad-rgb: 220 60 61;
+  --bad-ink-rgb: 161 31 32;
+  --bad-soft-rgb: 253 230 230;
+
+  /* Fluid type scale */
+  --fs-sm: clamp(0.8125rem, 0.78rem + 0.15vw, 0.875rem);
+  --fs-base: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
+  --fs-lg: clamp(1.125rem, 1.05rem + 0.35vw, 1.3rem);
+  --fs-xl: clamp(1.5rem, 1.3rem + 0.9vw, 2rem);
+  --fs-2xl: clamp(2rem, 1.6rem + 1.8vw, 3rem);
+  --fs-3xl: clamp(2.6rem, 1.8rem + 3.6vw, 5rem);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.num { font-family: var(--font-geist-mono); font-variant-numeric: tabular-nums; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Subtle paper grain for hero surfaces */
+.grain { position: relative; isolation: isolate; }
+.grain::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(rgba(23,23,28,.05) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+
+.skeleton { background: linear-gradient(90deg, var(--surface-2), #f7f5f0, var(--surface-2)); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
+@keyframes sk { to { background-position: -200% 0; } }
+
+.prose-chat p { margin: .4em 0; }
+.prose-chat ul { list-style: disc; padding-left: 1.2em; margin: .4em 0; }
+.prose-chat ol { list-style: decimal; padding-left: 1.2em; margin: .4em 0; }
+.prose-chat strong { font-weight: 600; }
+.prose-chat code { font-family: var(--font-geist-mono); font-size: .9em; background: var(--surface-2); padding: 0 .3em; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

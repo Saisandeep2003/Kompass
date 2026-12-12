@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Kompass · Admissions Data Pipeline (Plan)",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": ".archify/flowchart-kompass-20261206-112600/data-pipeline.html",
+    "parentHref": "deployment-plan.html",
+    "legend": {
+      "entries": {
+        "external": { "label": "Discovery source" },
+        "messagebus": { "label": "Queue / scheduler" },
+        "backend": { "label": "Agent pass" },
+        "security": { "label": "Verification gate" },
+        "database": { "label": "Supabase storage" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "discover", "label": "Discovery + scheduling" },
+    { "id": "agent", "label": "Data agent (one unit per run)" },
+    { "id": "verify", "label": "Verification" },
+    { "id": "human", "label": "Human review", "variant": "exception" },
+    { "id": "store", "label": "Supabase · ingest schema" }
+  ],
+  "phases": [
+    { "id": "find", "label": "Find", "fromCol": 0, "toCol": 1 },
+    { "id": "collect", "label": "Collect + extract", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "prove", "label": "Prove + publish", "fromCol": 4, "toCol": 5, "variant": "security" }
+  ],
+  "mainPath": ["aggregators", "queue", "fetch", "pass1", "checks", "requirements", "apptables"],
+  "nodes": [
+    { "id": "aggregators", "lane": "discover", "col": 0, "type": "external", "label": "Hochschulkompass · DAAD", "sublabel": "names + links only", "explanation": "Aggregators are used only to discover institutions, programmes and URLs. They are never accepted as evidence for a requirement value." },
+    { "id": "queue", "lane": "discover", "col": 1, "type": "messagebus", "label": "Work unit queue", "sublabel": "census → programmes → requirements" },
+    { "id": "monitor", "lane": "discover", "col": 5, "type": "messagebus", "label": "Portal monitor", "sublabel": "cron, page hash", "tag": "next_check_at" },
+
+    { "id": "fetch", "lane": "agent", "col": 2, "type": "backend", "label": "Fetch official sources", "sublabel": "statutes + amendments, pages", "tag": "robots.txt, 1 req/s", "explanation": "Source hierarchy: admission regulations and every later amendment, then the programme page, then the admissions or international office page. Only the institution's own domain counts." },
+    { "id": "pass1", "lane": "agent", "col": 3, "type": "backend", "label": "Extraction pass 1", "sublabel": "19 fields, quote each" },
+
+    { "id": "pass2", "lane": "verify", "col": 3, "type": "backend", "label": "Extraction pass 2", "sublabel": "fresh context, blind" },
+    { "id": "checks", "lane": "verify", "col": 4, "type": "security", "label": "Automated checks", "sublabel": "quote found · ranges · agree", "explanation": "Each quote must string-match the stored source text; values must pass range rules (IELTS 0–9, TOEFL 0–120, German grade 1.0–4.0, real dates); pass 1 and pass 2 must agree field by field." },
+    { "id": "adjudicate", "lane": "verify", "col": 5, "type": "backend", "label": "Adjudication pass 3", "sublabel": "which value is proven?" },
+
+    { "id": "review", "lane": "human", "col": 5, "type": "security", "label": "Review queue", "sublabel": "conflicts, amendments, changes" },
+
+    { "id": "sources", "lane": "store", "col": 2, "type": "database", "label": "sources bucket", "sublabel": "raw + text + sha256" },
+    { "id": "requirements", "lane": "store", "col": 4, "type": "database", "label": "Requirements + evidence", "sublabel": "status: verified", "tag": "DB guard trigger" },
+    { "id": "apptables", "lane": "store", "col": 5, "type": "database", "label": "Kompass app tables", "sublabel": "used by match engine" }
+  ],
+  "edges": [
+    { "id": "p-seed", "from": "aggregators", "to": "queue", "label": "seed list", "variant": "emphasis" },
+    { "id": "p-unit", "from": "queue", "to": "fetch", "label": "work unit", "variant": "emphasis" },
+    { "id": "p-snapshot", "from": "fetch", "to": "sources", "label": "snapshot" },
+    { "id": "p-read1", "from": "fetch", "to": "pass1", "label": "stored texts", "variant": "emphasis" },
+    { "id": "p-read2", "from": "sources", "to": "pass2", "label": "same texts" },
+    { "id": "p-check1", "from": "pass1", "to": "checks", "variant": "emphasis" },
+    { "id": "p-check2", "from": "pass2", "to": "checks" },
+    { "id": "p-pass", "from": "checks", "to": "requirements", "label": "all pass", "variant": "emphasis" },
+    { "id": "p-disagree", "from": "checks", "to": "adjudicate", "label": "disagree", "variant": "security", "role": "error" },
+    { "id": "p-resolved", "from": "adjudicate", "to": "requirements", "label": "resolved", "role": "branch" },
+    { "id": "p-unresolved", "from": "adjudicate", "to": "review", "label": "unresolved", "variant": "security", "role": "error" },
+    { "id": "p-approve", "from": "review", "to": "requirements", "label": "approve", "variant": "security" },
+    { "id": "p-promote", "from": "requirements", "to": "apptables", "label": "promote", "variant": "emphasis" },
+    { "id": "p-reverify", "from": "monitor", "to": "queue", "label": "page changed → reverify", "variant": "dashed", "role": "return" }
+  ],
+  "cards": [
+    { "dot": "rose", "title": "No quote, no value", "items": ["A value is stored only with a verbatim quote from an official source", "Unproven fields stay not_stated, never guessed"] },
+    { "dot": "cyan", "title": "Scale", "items": ["10,492 master's programmes (HRK, WiSe 2025/26)", "Pilot: English-taught master's at public universities"] }
+  ]
+}

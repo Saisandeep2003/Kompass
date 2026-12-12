@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Kompass · Target Deployment (Plan)",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": ".archify/flowchart-kompass-20261206-112600/deployment-plan.html"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "student",
+      "type": "external",
+      "label": "Student browser",
+      "sublabel": "Next.js pages",
+      "pos": [
+        40,
+        220
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Next.js frontend",
+      "sublabel": "Vercel project 1",
+      "href": "app-flow.html",
+      "explanation": "Today's app flow is drawn in the linked diagram. In production the frontend rewrites /api/* to the Hono API so the session cookie stays first-party.",
+      "pos": [
+        340,
+        220
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Hono API",
+      "sublabel": "Vercel Functions, Node",
+      "tag": "migrations in CI",
+      "pos": [
+        640,
+        220
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "cron",
+      "type": "messagebus",
+      "label": "Scheduled jobs",
+      "sublabel": "Vercel Cron / GH Actions",
+      "pos": [
+        940,
+        220
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "Supabase Postgres",
+      "sublabel": "app + ingest schemas",
+      "tag": "RLS on, no anon grants",
+      "pos": [
+        640,
+        420
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "storage",
+      "type": "database",
+      "label": "Supabase Storage",
+      "sublabel": "private: uploads, sources",
+      "pos": [
+        340,
+        420
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "backend",
+      "label": "Data agent runner",
+      "sublabel": "orchestrated work units",
+      "href": "data-pipeline.html",
+      "pos": [
+        940,
+        420
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "claude",
+      "type": "external",
+      "label": "Claude API",
+      "sublabel": "extract + assistant",
+      "pos": [
+        940,
+        40
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "notion",
+      "type": "external",
+      "label": "Notion",
+      "sublabel": "universities table",
+      "pos": [
+        640,
+        40
+      ],
+      "size": [
+        150,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Vercel · fra1",
+      "wraps": [
+        "web",
+        "api",
+        "cron"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Supabase · EU Frankfurt",
+      "wraps": [
+        "pg",
+        "storage"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "d-https",
+      "from": "student",
+      "to": "web",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "d-rewrite",
+      "from": "web",
+      "to": "api",
+      "label": "/api/* rewrite",
+      "variant": "emphasis"
+    },
+    {
+      "id": "d-sql",
+      "from": "api",
+      "to": "pg",
+      "label": "SQL via pooler",
+      "variant": "emphasis"
+    },
+    {
+      "id": "d-sign",
+      "from": "api",
+      "to": "storage",
+      "label": "signed URLs"
+    },
+    {
+      "id": "d-upload",
+      "from": "student",
+      "to": "storage",
+      "label": "direct upload",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "id": "d-claude",
+      "from": "api",
+      "to": "claude",
+      "label": "optional",
+      "variant": "dashed"
+    },
+    {
+      "id": "d-cron",
+      "from": "cron",
+      "to": "api",
+      "label": "portal check, sync",
+      "variant": "dashed"
+    },
+    {
+      "id": "d-notion",
+      "from": "api",
+      "to": "notion",
+      "label": "sync",
+      "variant": "dashed"
+    },
+    {
+      "id": "d-ingest",
+      "from": "agent",
+      "to": "pg",
+      "label": "ingest.* writes",
+      "variant": "security"
+    },
+    {
+      "id": "d-snap",
+      "from": "agent",
+      "to": "storage",
+      "label": "source snapshots",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Must change before deploy",
+      "items": [
+        "Uploads: local disk → Supabase Storage (Vercel body limit 4.5 MB)",
+        "Rate limit + cache: memory → Postgres or Vercel firewall",
+        "Allow Vercel preview origins in APP_ORIGINS"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Plans",
+      "items": [
+        "Supabase Pro: free projects pause after 7 idle days",
+        "Vercel Hobby is non-commercial only"
+      ]
+    }
+  ]
+}

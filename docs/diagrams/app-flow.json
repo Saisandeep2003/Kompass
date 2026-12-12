@@ -1,0 +1,370 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Kompass · Current App Flow",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": ".archify/flowchart-kompass-20261206-112600/app-flow.html",
+    "parentHref": "deployment-plan.html",
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Student screen (Next.js)"
+        },
+        "backend": {
+          "label": "API logic (Hono)"
+        },
+        "security": {
+          "label": "Auth"
+        },
+        "database": {
+          "label": "Stored data"
+        },
+        "external": {
+          "label": "External service"
+        },
+        "messagebus": {
+          "label": "Scheduled job"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "student",
+      "label": "Student · Next.js UI :3000"
+    },
+    {
+      "id": "api",
+      "label": "API · Hono :4000"
+    },
+    {
+      "id": "data",
+      "label": "Data & AI services"
+    },
+    {
+      "id": "ops",
+      "label": "Background jobs (admin)"
+    }
+  ],
+  "phases": [
+    {
+      "id": "onboard",
+      "label": "Sign in + upload",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "profile",
+      "label": "Build profile + match",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "act",
+      "label": "Act on results",
+      "fromCol": 4,
+      "toCol": 5
+    }
+  ],
+  "mainPath": [
+    "signup",
+    "upload",
+    "extract",
+    "review",
+    "profile",
+    "match",
+    "insights",
+    "dashboard",
+    "shortlist",
+    "assistant"
+  ],
+  "nodes": [
+    {
+      "id": "signup",
+      "lane": "student",
+      "col": 0,
+      "type": "frontend",
+      "label": "Sign up / log in",
+      "sublabel": "email + password"
+    },
+    {
+      "id": "upload",
+      "lane": "student",
+      "col": 1,
+      "type": "frontend",
+      "label": "Upload documents",
+      "sublabel": "IELTS, transcript, APS"
+    },
+    {
+      "id": "review",
+      "lane": "student",
+      "col": 2,
+      "type": "frontend",
+      "label": "Review extraction",
+      "sublabel": "apply to profile"
+    },
+    {
+      "id": "dashboard",
+      "lane": "student",
+      "col": 4,
+      "type": "frontend",
+      "label": "Dashboard tabs",
+      "sublabel": "matches · gaps · unis"
+    },
+    {
+      "id": "shortlist",
+      "lane": "student",
+      "col": 5,
+      "type": "frontend",
+      "label": "Shortlist + ask",
+      "sublabel": "applications, chat"
+    },
+    {
+      "id": "auth",
+      "lane": "api",
+      "col": 0,
+      "type": "security",
+      "label": "Auth",
+      "sublabel": "bcrypt + JWT cookie",
+      "tag": "same-origin check",
+      "explanation": "Passwords hashed with bcrypt (cost 12). Sessions are HS256 JWTs whose jti is checked against the sessions table, sent as an httpOnly SameSite=Lax cookie. Mutating /api requests must come from APP_ORIGINS; auth routes are rate limited in memory."
+    },
+    {
+      "id": "extract",
+      "lane": "api",
+      "col": 1,
+      "type": "backend",
+      "label": "Extract data",
+      "sublabel": "regex parsers",
+      "tag": "Claude if key set",
+      "explanation": "PDF or image text is parsed for IELTS, TOEFL, GRE, APS, German certificates and transcript courses. With ANTHROPIC_API_KEY set, Claude extraction is used; otherwise rule-based parsers run offline."
+    },
+    {
+      "id": "profile",
+      "lane": "api",
+      "col": 2,
+      "type": "backend",
+      "label": "Profile + academics",
+      "sublabel": "ECTS + German grade",
+      "explanation": "ECTS = 60 × years ÷ total credits per course. Grades convert with the modified Bavarian formula, truncated to one decimal. Courses are classified into 14 subject areas."
+    },
+    {
+      "id": "match",
+      "lane": "api",
+      "col": 3,
+      "type": "backend",
+      "label": "Match engine",
+      "sublabel": "evaluate() per programme",
+      "tag": "strong · eligible · gaps · unlikely"
+    },
+    {
+      "id": "insights",
+      "lane": "api",
+      "col": 4,
+      "type": "backend",
+      "label": "Insights",
+      "sublabel": "gaps + next actions"
+    },
+    {
+      "id": "assistant",
+      "lane": "api",
+      "col": 5,
+      "type": "backend",
+      "label": "AI assistant",
+      "sublabel": "streams replies",
+      "tag": "rule-based offline"
+    },
+    {
+      "id": "sessions",
+      "lane": "data",
+      "col": 0,
+      "type": "database",
+      "label": "Users + sessions",
+      "sublabel": "Postgres / PGlite"
+    },
+    {
+      "id": "files",
+      "lane": "data",
+      "col": 1,
+      "type": "database",
+      "label": "Uploaded files",
+      "sublabel": "local disk UPLOAD_DIR"
+    },
+    {
+      "id": "catalogue",
+      "lane": "data",
+      "col": 3,
+      "type": "database",
+      "label": "Catalogue",
+      "sublabel": "213 unis + programmes",
+      "tag": "seeded on boot"
+    },
+    {
+      "id": "claude",
+      "lane": "data",
+      "col": 5,
+      "type": "external",
+      "label": "Claude API",
+      "sublabel": "optional"
+    },
+    {
+      "id": "portals",
+      "lane": "ops",
+      "col": 3,
+      "type": "messagebus",
+      "label": "Portal monitor",
+      "sublabel": "hash admission pages"
+    },
+    {
+      "id": "notionsync",
+      "lane": "ops",
+      "col": 4,
+      "type": "messagebus",
+      "label": "Notion sync",
+      "sublabel": "two-way"
+    },
+    {
+      "id": "notion",
+      "lane": "ops",
+      "col": 5,
+      "type": "external",
+      "label": "Notion DB",
+      "sublabel": "universities table"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-signup-auth",
+      "from": "signup",
+      "to": "auth",
+      "label": "credentials",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "e-auth-sessions",
+      "from": "auth",
+      "to": "sessions",
+      "label": "store session"
+    },
+    {
+      "id": "e-signup-upload",
+      "from": "signup",
+      "to": "upload",
+      "label": "signed in",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-upload-extract",
+      "from": "upload",
+      "to": "extract",
+      "label": "multipart",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-extract-files",
+      "from": "extract",
+      "to": "files",
+      "label": "save file"
+    },
+    {
+      "id": "e-extract-review",
+      "from": "extract",
+      "to": "review",
+      "label": "fields",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-review-profile",
+      "from": "review",
+      "to": "profile",
+      "label": "apply",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-profile-match",
+      "from": "profile",
+      "to": "match",
+      "label": "applicant",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-catalogue-match",
+      "from": "catalogue",
+      "to": "match",
+      "label": "programmes"
+    },
+    {
+      "id": "e-match-insights",
+      "from": "match",
+      "to": "insights",
+      "label": "statuses",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-insights-dashboard",
+      "from": "insights",
+      "to": "dashboard",
+      "label": "workspace",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-dashboard-shortlist",
+      "from": "dashboard",
+      "to": "shortlist",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-shortlist-assistant",
+      "from": "shortlist",
+      "to": "assistant",
+      "label": "question",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-assistant-claude",
+      "from": "assistant",
+      "to": "claude",
+      "label": "if key set",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "e-portals-catalogue",
+      "from": "portals",
+      "to": "catalogue",
+      "label": "flag changes",
+      "variant": "dashed",
+      "role": "async"
+    },
+    {
+      "id": "e-notionsync-notion",
+      "from": "notionsync",
+      "to": "notion",
+      "label": "push / pull",
+      "variant": "dashed",
+      "role": "async"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "One call per screen",
+      "items": [
+        "GET /api/workspace returns profile, matches, gaps and actions together",
+        "Next.js forwards /api/* to Hono, so the cookie stays first-party"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Works offline",
+      "items": [
+        "No API key: regex extraction + rule-based assistant",
+        "Notion and portal jobs run from the admin page or CLI"
+      ]
+    }
+  ]
+}
