@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run the Kompass data agents in the background, so you can close the terminal and work on other things.
 #
-#   ./agents.sh start            all 213 universities, continuously (main --all + collector + verifier)
+#   ./agents.sh windows          macOS: open 3 Terminal windows (main, collector, verifier), each showing its agent live
+#   ./agents.sh start            all 213 universities, continuously, as hidden background processes
 #   ./agents.sh start <slug>     one university only
 #   ./agents.sh status           are the workers alive? + progress summary
 #   ./agents.sh logs             follow all three logs (Ctrl-C stops following, not the agents)
@@ -40,13 +41,48 @@ start_worker() { # name, then the worker's arguments
   echo "  started $name (log: $LOG_DIR/$name.log)"
 }
 
+print_window_commands() {
+  echo "  Window 1:  cd \"$(pwd)\" && node tools/agent-worker.mjs main --all --language $LANGUAGE"
+  echo "  Window 2:  cd \"$(pwd)\" && node tools/agent-worker.mjs collector"
+  echo "  Window 3:  cd \"$(pwd)\" && node tools/agent-worker.mjs verifier"
+}
+
+preflight() {
+  command -v claude >/dev/null 2>&1 || [ -n "${CLAUDE_BIN:-}" ] || { echo "Claude Code (claude) is not on your PATH."; exit 1; }
+  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+    echo "ANTHROPIC_API_KEY is set: Claude Code would bill that key instead of your subscription. Unset it first."; exit 1
+  fi
+  if pgrep -f '^node tools/agent-worker\.mjs' >/dev/null 2>&1; then
+    echo "Agents are already running (see ./agents.sh status). Stop them first with ./agents.sh stop."; exit 1
+  fi
+}
+
 case "${1:-}" in
-  start)
-    rm -f "$RUN_DIR/STOP"
-    command -v claude >/dev/null 2>&1 || [ -n "${CLAUDE_BIN:-}" ] || { echo "Claude Code (claude) is not on your PATH."; exit 1; }
-    if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-      echo "ANTHROPIC_API_KEY is set: Claude Code would bill that key instead of your subscription. Unset it first."; exit 1
+  windows)
+    preflight
+    if ! command -v osascript >/dev/null 2>&1; then
+      echo "Opening windows automatically needs macOS. Open three terminals yourself and run:"; print_window_commands; exit 1
     fi
+    for role in "main --all --language $LANGUAGE" "collector" "verifier"; do
+      # Each window: cd here, keep the Mac from idle-sleeping (caffeinate), run one agent in the foreground.
+      osascript - "$(pwd)" "$role" <<'OSA' >/dev/null
+on run argv
+  set d to item 1 of argv
+  set r to item 2 of argv
+  tell application "Terminal"
+    activate
+    set t to do script "cd " & quoted form of d & " && caffeinate -i node tools/agent-worker.mjs " & r
+    set custom title of t to "Kompass " & word 1 of r
+  end tell
+end run
+OSA
+      echo "  opened a Terminal window: $role"
+    done
+    echo "Minimise the windows to keep them running. Ctrl-C in a window stops that agent; ./agents.sh stop stops all."
+    ;;
+  start)
+    preflight
+    rm -f "$RUN_DIR/STOP"
     if [ -n "${2:-}" ]; then start_worker main main --institution "$2" --language "$LANGUAGE"
     else start_worker main main --all --language "$LANGUAGE"; fi
     for ((i = 1; i <= COLLECTORS; i++)); do start_worker "collector$i" collector; done
@@ -69,13 +105,17 @@ case "${1:-}" in
       sleep 1
     done
     rm -f "$RUN_DIR"/*.pid "$RUN_DIR"/*.child
+    # Agents running in Terminal windows (./agents.sh windows) get the same graceful stop.
+    if pgrep -f '^node tools/agent-worker\.mjs' >/dev/null 2>&1; then
+      pkill -TERM -f '^node tools/agent-worker\.mjs' && echo "  stopping the agents in Terminal windows…"
+      sleep 3
+    fi
     echo "Stopped. Jobs in progress went back to their queues; ./agents.sh start resumes."
     ;;
   status)
-    for pidfile in "$RUN_DIR"/*.pid; do
-      [ -f "$pidfile" ] || { echo "No workers running."; break; }
-      name="$(basename "$pidfile" .pid)"
-      if alive "$pidfile"; then echo "  $name: running"; else echo "  $name: NOT running"; fi
+    for role in main collector verifier; do
+      n=$(pgrep -f "^node tools/agent-worker\\.mjs $role" 2>/dev/null | wc -l | tr -d ' ')
+      if [ "$n" -gt 0 ]; then echo "  $role: running ($n)"; else echo "  $role: NOT running"; fi
     done
     node tools/queue.mjs summary
     ;;
@@ -83,7 +123,7 @@ case "${1:-}" in
     tail -n 20 -f "$LOG_DIR"/*.log
     ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

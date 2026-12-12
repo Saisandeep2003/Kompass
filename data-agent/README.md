@@ -115,7 +115,8 @@ Each unit's JSON result, including `total_cost_usd`, is appended to `work/claude
 
 ```bash
 psql "$DATABASE_URL" -f supabase/0002_run_sources.sql   # once, after 0001_ingest.sql
-./agents.sh start          # main --all + collector + verifier, restarted if they crash, logs in work/logs/
+./agents.sh windows        # macOS: three Terminal windows (main --all, collector, verifier), each showing its agent live
+./agents.sh start          # or: the same three as hidden background processes, restarted if they crash, logs in work/logs/
 ./agents.sh status         # workers alive? + universities/programmes by status, open review items, queue
 ./agents.sh stop           # graceful: jobs in progress go back to their queues
 ```
