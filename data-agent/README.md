@@ -11,6 +11,8 @@ data-agent/
 │   ├── ingest.mjs             validated writes: institution, programme, pass, final, review
 │   ├── verify.mjs             quote-found check, range checks, pass-1 vs pass-2 agreement
 │   ├── work-unit.mjs          creates work units (minimal orchestrator) and files run reports
+│   ├── queue.mjs              file queue shared by the agent terminals (work/queue/)
+│   ├── agent-worker.mjs       one agent role per terminal: main, collector or verifier
 │   ├── seed-institutions.mjs  loads the 213 universities from backend/data/universities.json
 │   └── lib.mjs                shared helpers
 ├── .env.example
@@ -106,6 +108,22 @@ BUDGET=5 MAX_UNITS=20 ./run-claude-code.sh requirements technical-university-of-
 ```
 
 Each unit's JSON result, including `total_cost_usd`, is appended to `work/claude-runs.jsonl`.
+
+### One agent per terminal
+
+Run each agent in its own terminal. They hand jobs to each other through a queue of JSON files in `work/queue/`: `collect/` → `verify/` → `check/` → `done/`, `needs_review/` or `failed/`. Each step is a headless Claude Code session (`claude -p --agent <name>`) that gets only its own role's tools.
+
+| Terminal | Command | What it does |
+|---|---|---|
+| 1 · main | `node tools/agent-worker.mjs main --institution technical-university-of-munich --language en` | Queues the university, then takes jobs from `check/`: runs `verify.mjs`, calls the Adjudicator for disputed fields, writes the final result (code decides) |
+| 2 · collector | `node tools/agent-worker.mjs collector` | Takes jobs from `collect/`: saves sources and records pass 1 → `verify/` |
+| 3 · verifier | `node tools/agent-worker.mjs verifier` | Takes jobs from `verify/`: blind pass 2 → `check/`, or back to `collect/` once if it found a missing official source |
+| any | `node tools/queue.mjs status` | Jobs per stage |
+
+- A university with no programmes yet starts with a listing job. Both agents list its programmes; the ones both found are recorded and queued automatically, and the rest go to the review queue.
+- **Ctrl-C** stops a terminal and puts its current job back in the queue. A job that fails 3 times moves to `failed/`. `node tools/queue.mjs recover` puts jobs back from a terminal that crashed.
+- Settings come from environment variables: `BUDGET_USD` (per agent run, default 5), `POLL_SECONDS` (default 10), `AGENT_TIMEOUT_MINUTES` (default 45) and `CLAUDE_BIN` (default `claude`).
+- The workers pass each agent its allowed and denied tools on the command line, so they work even before you trust the folder in Claude Code. The interactive `/kompass-run` relies on `.claude/settings.json`, which Claude Code applies only after you accept the folder-trust prompt the first time you run `claude` in `data-agent/`.
 
 **Limits compared with a code orchestrator:** here the main agent is Claude following `/kompass-run`, and the Verifier's blindness is enforced by its instructions plus the deny rules, not by the tools themselves. The final word still belongs to code: `verify.mjs`, `ingest.mjs final` and the database guard. Use this for the pilot and small batches. For all 213 universities with parallel workers, use a code orchestrator over the same tools.
 
