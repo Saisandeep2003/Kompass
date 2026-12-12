@@ -1,6 +1,7 @@
 // Shared helpers for the Kompass data-agent tools.
 // Two modes:
-//   DB mode    – DATABASE_URL is set: rows go to the Supabase `ingest` schema, files to Storage.
+//   DB mode    – DATABASE_URL is set: rows go to the `ingest` schema of that Postgres. Source files go to
+//                Supabase Storage when SUPABASE_URL is set, otherwise they stay on disk (AGENT_STATE_DIR).
 //   Local mode – no DATABASE_URL: rows go to JSON files in LOCAL_DIR (default ./local-ingest).
 import fs from "node:fs";
 import path from "node:path";
@@ -146,8 +147,8 @@ export async function putObject(objectPath, body, contentType) {
   const local = path.join(cacheDir(), objectPath);
   fs.mkdirSync(path.dirname(local), { recursive: true });
   fs.writeFileSync(local, body);
-  if (!dbMode()) return { local, remote: null };
-  if (!env.supabaseUrl || !env.serviceKey) die("DB mode needs SUPABASE_URL and SUPABASE_SECRET_KEY for Storage uploads");
+  if (!dbMode() || !env.supabaseUrl) return { local, remote: null }; // plain Postgres: snapshots stay on disk
+  if (!env.serviceKey) die("SUPABASE_URL is set but SUPABASE_SECRET_KEY is missing (needed for Storage uploads)");
   const res = await fetch(`${env.supabaseUrl}/storage/v1/object/sources/${objectPath}`, {
     method: "POST",
     headers: {
@@ -165,7 +166,7 @@ export async function putObject(objectPath, body, contentType) {
 export async function getSourceText(sha) {
   const local = path.join(cacheDir(), `${sha}.txt`);
   if (fs.existsSync(local)) return fs.readFileSync(local, "utf8");
-  if (!dbMode()) return null;
+  if (!dbMode() || !env.supabaseUrl) return null;
   const res = await fetch(`${env.supabaseUrl}/storage/v1/object/sources/${sha}.txt`, {
     headers: { Authorization: `Bearer ${env.serviceKey}`, apikey: env.serviceKey },
   });

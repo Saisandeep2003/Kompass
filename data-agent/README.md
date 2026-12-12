@@ -19,23 +19,25 @@ data-agent/
 └── package.json
 ```
 
-## Two modes
+## Three ways to store the data
 
-| | Local trial | Supabase |
-|---|---|---|
-| Turned on by | `DATABASE_URL` empty | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` set |
-| Rows | JSON files in `local-ingest/` (same shape as the tables) | `ingest` schema |
-| Source files | `local-ingest/sources/` | Storage bucket `sources`, plus a local copy in `~/.kompass-agent/sources/` |
-| Verified guard | same rule, applied by `ingest.mjs final` | the same rule, also enforced by a database trigger |
+| | Local trial | Your own Postgres | Supabase |
+|---|---|---|---|
+| Turned on by | `DATABASE_URL` empty | `DATABASE_URL` set | `DATABASE_URL` + `SUPABASE_URL` + `SUPABASE_SECRET_KEY` set |
+| Rows | JSON files in `local-ingest/` (same shape as the tables) | `ingest` schema | `ingest` schema |
+| Source files | `local-ingest/sources/` | on disk in `~/.kompass-agent/sources/` | Storage bucket `sources`, plus that local copy |
+| Verified guard | same rule, applied by `ingest.mjs final` | the same rule, also enforced by a database trigger | the same rule, also enforced by a database trigger |
+
+`supabase/0001_ingest.sql` installs on any Postgres 14+. The Supabase-only parts (client-role grants and the Storage bucket) are skipped automatically where those don't exist. Verified programmes, with all their requirements, are in the view `ingest.v_verified_programmes`.
 
 ## Setup
 
 1. Install Node 20+, then run `cd data-agent && npm install`.
 2. Run `cp .env.example .env` and set `KOMPASS_OPS_EMAIL` to a real address.
-3. **For a local trial, stop here.** For Supabase:
-   1. Create a project in an EU region (Frankfurt).
-   2. Apply the schema, either with `psql "$DATABASE_URL" -f supabase/0001_ingest.sql` or by pasting the file into the SQL editor.
-   3. Fill in `DATABASE_URL` (the session-pooler string), `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env`.
+3. **For a local trial, stop here.** For your own Postgres:
+   1. Apply the schema: `psql "$DATABASE_URL" -f supabase/0001_ingest.sql`.
+   2. Put `DATABASE_URL` in `.env`, plus `PGSSLMODE=disable` for a local server without TLS.
+   3. Later, for Supabase, also set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, so source files are uploaded to Storage too.
 
 ## First run (the Kompass app does not need to be running)
 

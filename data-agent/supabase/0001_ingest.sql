@@ -1,12 +1,17 @@
--- Kompass admissions data agent: staging schema for Supabase.
--- Apply with:  supabase db push   (or paste into the SQL editor)
+-- Kompass admissions data agent: staging schema. Works on plain Postgres 14+ and on Supabase.
+-- Apply with:  psql "$DATABASE_URL" -f supabase/0001_ingest.sql   (or paste into Supabase's SQL editor)
 -- The agent writes ONLY here. Data reaches the app's public tables through a reviewed
 -- promotion step, never directly.
 
 create schema if not exists ingest;
 
--- The ingest schema is never exposed through the Data API: no grants to client roles.
-revoke all on schema ingest from anon, authenticated;
+-- On Supabase: never expose the ingest schema through the Data API (no grants to client roles).
+-- On plain Postgres these roles do not exist and this block does nothing.
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') and exists (select 1 from pg_roles where rolname = 'authenticated') then
+    execute 'revoke all on schema ingest from anon, authenticated';
+  end if;
+end $$;
 
 create table ingest.runs (
   id            uuid primary key default gen_random_uuid(),
@@ -185,13 +190,18 @@ where p.status = 'verified'
 group by p.id, i.slug, i.name_de;
 
 -- Row Level Security on, with no policies: only the service role / direct DB connection can read or write.
-do $$ declare t text; begin
+do $$ declare t text; supa boolean := exists (select 1 from pg_roles where rolname = 'anon')
+                                     and exists (select 1 from pg_roles where rolname = 'authenticated'); begin
   for t in select tablename from pg_tables where schemaname = 'ingest' loop
     execute format('alter table ingest.%I enable row level security', t);
-    execute format('revoke all on table ingest.%I from anon, authenticated', t);
+    if supa then execute format('revoke all on table ingest.%I from anon, authenticated', t); end if;
   end loop;
 end $$;
 
--- Private bucket for source snapshots (raw files + extracted text).
-insert into storage.buckets (id, name, public) values ('sources', 'sources', false)
-on conflict (id) do nothing;
+-- Supabase only: a private bucket for source snapshots (raw files + extracted text).
+-- On plain Postgres the snapshots stay on disk in ~/.kompass-agent/sources/.
+do $$ begin
+  if to_regclass('storage.buckets') is not null then
+    execute $q$insert into storage.buckets (id, name, public) values ('sources', 'sources', false) on conflict (id) do nothing$q$;
+  end if;
+end $$;
