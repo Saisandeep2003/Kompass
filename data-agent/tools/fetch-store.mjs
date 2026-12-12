@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  env, dbMode, die, out, sha256, sleep, putObject, q, closeDb, localUpsert, institutionIdBySlug,
+  env, dbMode, die, out, sha256, sleep, putObject, q, closeDb, localUpsert, localRead, institutionIdBySlug,
 } from "./lib.mjs";
 
 const KINDS = ["statute", "statute_amendment", "programme_page", "application_page", "international_office", "aggregator", "uni_assist", "other"];
@@ -241,6 +241,8 @@ async function main() {
   };
   let id;
   if (dbMode()) {
+    // One row per (url, content); the run that first saved it keeps run_id. Every run that uses it is linked
+    // in ingest.run_sources, so a page shared by many programmes stays attached to all of them.
     const r = await q(
       `insert into ingest.sources (url, final_url, kind, institution_id, title, language, document_date, valid_from, fetched_at, http_status, sha256, storage_path, text_path, run_id)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
@@ -249,8 +251,13 @@ async function main() {
       [row.url, row.final_url, row.kind, row.institution_id, row.title, row.language, row.document_date, row.valid_from, row.fetched_at, row.http_status, row.sha256, row.storage_path, row.text_path, row.run_id],
     );
     id = r[0].id;
+    await q("insert into ingest.run_sources (run_id, source_id) values ($1, $2) on conflict do nothing", [row.run_id, id]);
   } else {
-    id = localUpsert("sources", row, ["url", "sha256"]).id;
+    const existing = localRead("sources").find((x) => x.url === row.url && x.sha256 === row.sha256);
+    id = existing
+      ? localUpsert("sources", { url: row.url, sha256: row.sha256, fetched_at: row.fetched_at, http_status: row.http_status, final_url: row.final_url }, ["url", "sha256"]).id
+      : localUpsert("sources", row, ["url", "sha256"]).id;
+    localUpsert("run_sources", { run_id: row.run_id, source_id: id, linked_at: existing?.linked_at ?? new Date().toISOString() }, ["run_id", "source_id"]);
   }
 
   const chars = extracted.text.replace(/\[page \d+\]/g, "").trim().length;

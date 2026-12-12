@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // One Kompass agent per terminal. Each terminal runs one role in a loop over the shared queue:
 //
-//   Terminal 1:  node tools/agent-worker.mjs main --institution technical-university-of-munich --language en
+//   Terminal 1:  node tools/agent-worker.mjs main --all --language en          (every university, keeps running)
+//            or: node tools/agent-worker.mjs main --institution <slug> --language en   (one university)
 //   Terminal 2:  node tools/agent-worker.mjs collector
 //   Terminal 3:  node tools/agent-worker.mjs verifier
 //
@@ -13,19 +14,28 @@
 //
 // Each agent run is a headless Claude Code session: claude -p --agent <name> with only that role's tools.
 // Env: CLAUDE_BIN (default "claude"), BUDGET_USD per agent run (default 5), POLL_SECONDS (default 10),
-//      AGENT_TIMEOUT_MINUTES (default 45).
+//      AGENT_TIMEOUT_MINUTES (default 45), QUEUE_TARGET (jobs kept waiting in collect/ in --all mode, default 6),
+//      LIMIT_PAUSE_MINUTES (wait after a Claude usage limit, default 30).
 import { spawn } from "node:child_process";
 import readline from "node:readline";
 import path from "node:path";
 import { closeDb, institutionIdBySlug, dbMode, q, localRead } from "./lib.mjs";
 import {
   claim, advance, fail, sourcesForRun, passRows, runTool, enqueueUniversity, enqueueProgrammes, status,
+  topUp, setInstitutionStatus,
 } from "./queue.mjs";
 
 const CLAUDE_BIN = process.env.CLAUDE_BIN || "claude";
 const BUDGET = process.env.BUDGET_USD || "5";
 const POLL = Number(process.env.POLL_SECONDS || 10) * 1000;
 const TIMEOUT = Number(process.env.AGENT_TIMEOUT_MINUTES || 45) * 60_000;
+const QUEUE_TARGET = Number(process.env.QUEUE_TARGET || 6);
+const LIMIT_PAUSE = Number(process.env.LIMIT_PAUSE_MINUTES || 30) * 60_000;
+
+// A Claude usage limit (five-hour or weekly) is not the job's fault: the job goes back, and the window waits.
+class UsageLimit extends Error {}
+const LIMIT_TEXT = /usage limit|limit reached|rate[ -]?limit|resets? at|out of (extra )?usage|too many requests/i;
+const agentError = (r) => (r.limit ? new UsageLimit(r.error) : new Error(r.error));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ts = () => new Date().toTimeString().slice(0, 8);
 const log = (...a) => console.log(`[${ts()}]`, ...a);
@@ -115,9 +125,13 @@ function runAgent(agent, prompt, schema) {
     child.on("error", (err) => { clearTimeout(timer); child = null; resolve({ ok: false, error: `cannot start ${CLAUDE_BIN}: ${err.message}` }); });
     child.on("close", (code) => {
       clearTimeout(timer); child = null;
-      if (!result) return resolve({ ok: false, error: `no result from ${agent} (exit ${code}) ${stderr.slice(-500)}` });
+      if (!result) {
+        return resolve({ ok: false, limit: LIMIT_TEXT.test(stderr), error: `no result from ${agent} (exit ${code}) ${stderr.slice(-500)}` });
+      }
       const ok = result.subtype === "success" && !result.is_error && result.structured_output != null;
-      resolve({ ok, out: result.structured_output, cost: result.total_cost_usd ?? 0, error: ok ? null : `${result.subtype}: ${String(result.result ?? "").slice(0, 400)}` });
+      const text = String(result.result ?? "");
+      const limit = !ok && (result.api_error_status === 429 || LIMIT_TEXT.test(text) || LIMIT_TEXT.test(stderr));
+      resolve({ ok, limit, out: result.structured_output, cost: result.total_cost_usd ?? 0, error: ok ? null : `${result.subtype}: ${text.slice(0, 400)}` });
     });
   });
 }
@@ -130,7 +144,7 @@ async function collectorStep(job) {
   if (job.kind === "programmes") {
     const r = await runAgent("kompass-collector",
       `Work unit:\n${JSON.stringify(unitOf(job))}\n\nList this university's master's programmes from its own website. Final answer: the JSON the schema asks for.`, PROGRAMME_LIST);
-    if (!r.ok) throw new Error(r.error);
+    if (!r.ok) throw agentError(r);
     return advance(job, "verify", { collector_list: r.out.programmes, cost_usd: addCost(job, "collector", r.cost) }, `collector listed ${r.out.programmes.length}`);
   }
   const extra = job.extra_sources?.length
@@ -139,7 +153,7 @@ async function collectorStep(job) {
   const before = await passRows(job.programme_id, job.run_id, 1);
   const r = await runAgent("kompass-collector",
     `Work unit:\n${JSON.stringify(unitOf(job))}${extra}\n\nCollect the official sources and record pass 1. Final answer: {"done": true, "note": "<one line>"} with no field values.`, COLLECTED);
-  if (!r.ok) throw new Error(r.error);
+  if (!r.ok) throw agentError(r);
   if ((await passRows(job.programme_id, job.run_id, 1)) <= before) throw new Error("collector finished without recording pass 1");
   const sources = await sourcesForRun(job.run_id);
   if (!sources.length) throw new Error("collector saved no sources");
@@ -152,7 +166,7 @@ async function verifierStep(job) {
     // Blind: the Verifier gets the unit only, never collector_list.
     const r = await runAgent("kompass-verifier",
       `Work unit:\n${JSON.stringify(unitOf(job))}\n\nIndependently list this university's master's programmes from its own website. Final answer: the JSON the schema asks for.`, PROGRAMME_LIST);
-    if (!r.ok) throw new Error(r.error);
+    if (!r.ok) throw agentError(r);
     return advance(job, "check", { verifier_list: r.out.programmes, cost_usd: addCost(job, "verifier", r.cost) }, `verifier listed ${r.out.programmes.length}`);
   }
   // Blind: the Verifier gets the programme id and the saved sources, never pass-1 values.
@@ -160,7 +174,7 @@ async function verifierStep(job) {
   const before = await passRows(job.programme_id, job.run_id, 2);
   const r = await runAgent("kompass-verifier",
     `Programme: ${job.programme_id}\nRun: ${job.run_id}\nInstitution: ${job.institution_slug}\nSaved sources:\n${JSON.stringify(job.sources, null, 2)}\n\nRecord pass 2 from these sources, then do the missing-source check. Final answer: {"missing_sources": [...]}.`, VERIFIED);
-  if (!r.ok) throw new Error(r.error);
+  if (!r.ok) throw agentError(r);
   if ((await passRows(job.programme_id, job.run_id, 2)) <= before) throw new Error("verifier finished without recording pass 2");
   const sources = await sourcesForRun(job.run_id);
   const added = sources.filter((s) => !known.has(s.sha256)); // decided from the store, not from the reply
@@ -192,6 +206,10 @@ async function finishListing(job) {
     runTool("ingest.mjs", ["review", "-"], { institution_slug: job.institution_slug, reason: "listed_by_one_agent_only", details: { listed_by: by, programme: p } });
   }
   runTool("work-unit.mjs", ["finish", job.run_id, "-"], { run_id: job.run_id, mode: "programmes", unit: job.institution_slug, agreed: both.length, review_items_opened: onlyOne.length, cost_usd: job.cost_usd });
+  if (!both.length) {
+    // Nothing to collect here: none found → no_masters; found but never by both → a person checks the review items.
+    await setInstitutionStatus(job.institution_slug, onlyOne.length ? "needs_review" : "no_masters");
+  }
   const queued = await enqueueProgrammes(job.institution_slug, job.filters?.language?.[0]);
   log(`   main: ${both.length} programmes agreed, ${onlyOne.length} sent to review, ${queued.length} requirement jobs queued`);
   return advance(job, "done", {}, `${both.length} agreed, ${onlyOne.length} to review`);
@@ -216,7 +234,7 @@ async function finishRequirements(job) {
     });
     const r = await runAgent("kompass-adjudicator",
       `Programme: ${job.programme_id}\nRun: ${job.run_id}\nSaved sources:\n${JSON.stringify(job.sources, null, 2)}\n\nDisputed fields:\n${JSON.stringify(payload, null, 2)}\n\nSettle each disputed field and record pass 3. Final answer: {"fields": [{"field", "status"}]}.`, ADJUDICATED);
-    if (!r.ok) throw new Error(r.error);
+    if (!r.ok) throw agentError(r);
     adjudicated = true; cost = r.cost;
     report = runTool("verify.mjs", [job.programme_id]);
   }
@@ -272,21 +290,27 @@ const ROLES = {
 };
 
 let current = null, stopping = false;
-process.on("SIGINT", () => {
+// Ctrl-C in a window sends SIGINT; ./agents.sh stop sends SIGTERM. Both stop gracefully.
+const onStop = () => {
   if (stopping) process.exit(130);
   stopping = true;
   log("stopping… (the job in progress goes back to its queue; press Ctrl-C again to force)");
   if (child) child.kill("SIGINT");
-});
+};
+process.on("SIGINT", onStop);
+process.on("SIGTERM", onStop);
 
 async function main() {
   const [role, ...rest] = process.argv.slice(2);
   const flag = (n) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : undefined; };
   if (!ROLES[role]) {
-    console.error("usage: node tools/agent-worker.mjs <main|collector|verifier> [--institution <slug> --language en]  (main only)");
+    console.error("usage: node tools/agent-worker.mjs <main|collector|verifier>   main also takes: --all | --institution <slug>, and --language en");
     process.exit(2);
   }
   const { stage, step } = ROLES[role];
+  const allMode = role === "main" && rest.includes("--all");
+  const language = flag("language");
+  if (allMode && flag("institution")) { console.error("use either --all or --institution, not both"); process.exit(2); }
   if (role === "main" && flag("institution")) {
     const slug = flag("institution"), lang = flag("language");
     if (!(await institutionIdBySlug(slug))) { console.error(`unknown institution ${slug}. Run: node tools/seed-institutions.mjs`); process.exit(2); }
@@ -298,9 +322,20 @@ async function main() {
       log(j.skipped ? `main: ${j.reason}` : `main: queued programme listing for ${slug}`);
     }
   }
-  log(`${role}: watching work/queue/${stage}/  (${dbMode() ? "Supabase" : "local"} mode, budget $${BUDGET} per agent run). Ctrl-C to stop.`);
-  let idleShown = false;
+  log(`${role}: watching work/queue/${stage}/  (${dbMode() ? "Postgres" : "local files"}${allMode ? `, all universities, keeping ${QUEUE_TARGET} jobs queued` : ""}, budget $${BUDGET} per agent run). Ctrl-C to stop.`);
+  let idleShown = false, lastTopUp = 0, finishedShown = false;
   while (!stopping) {
+    if (allMode && Date.now() - lastTopUp > POLL) {
+      lastTopUp = Date.now();
+      const t = await topUp({ target: QUEUE_TARGET, language });
+      if (t.queued.requirements || t.queued.listings) {
+        log(`main: queued ${t.queued.listings} university listing(s) and ${t.queued.requirements} programme job(s) · universities with work left: ${t.institutions_with_work_left}`);
+        finishedShown = false;
+      } else if (t.institutions_with_work_left === 0 && !finishedShown) {
+        log("main: every university is listed and every programme has a result. Waiting for new work (Ctrl-C to stop).");
+        finishedShown = true;
+      }
+    }
     const job = claim(stage, role);
     if (!job) {
       if (!idleShown) { log(`${role}: queue empty, waiting… ${JSON.stringify(status())}`); idleShown = true; }
@@ -316,6 +351,14 @@ async function main() {
       log(`${role}: done → ${last.stage}${last.note ? ` (${last.note})` : ""}`);
     } catch (e) {
       if (stopping) { advance(job, job._stage, {}, "interrupted"); break; }
+      if (e instanceof UsageLimit) {
+        advance(job, job._stage, {}, "usage limit reached; job put back");
+        log(`${role}: Claude usage limit reached. Job put back; pausing ${LIMIT_PAUSE / 60_000} min. (${String(e.message).slice(0, 160)})`);
+        const until = Date.now() + LIMIT_PAUSE;
+        while (!stopping && Date.now() < until) await sleep(Math.min(5_000, until - Date.now()));
+        current = null;
+        continue;
+      }
       const f = fail(job, e?.message ?? e);
       log(`${role}: FAILED (${f.attempts}/3) → ${f.history.at(-1).stage}: ${String(e?.message ?? e).slice(0, 300)}`);
     }
