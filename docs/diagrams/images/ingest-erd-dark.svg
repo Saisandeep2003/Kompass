@@ -443,7 +443,7 @@ svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="optional"]:is(:hover, :
 
         <!-- Domain bands (behind the routes so a channel is never washed out) -->
         <g data-domain-band="Run log" class="er-hue-database">
-          <rect x="20" y="22" width="264" height="202" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="20" y="22" width="264" height="498" rx="12" class="c-lane er-band" stroke-width="1"/>
           <rect x="28" y="15" width="58" height="15" rx="7.5" class="c-mask"/>
           <rect x="28" y="15" width="58" height="15" rx="7.5" class="er-band-pill"/>
           <text data-domain-label="" x="35" y="25.6" class="t-muted er-band-label" font-size="9" font-weight="700">Run log</text>
@@ -489,12 +489,12 @@ svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="optional"]:is(:hover, :
              to the shared side, so a cardinality glyph that reaches further out
              has to stay readable over it, and the ring's mask has to be able to
              punch through) -->
-        <path data-er-trunk="" data-composition-points="600,186;600,208" d="M 600 186 L 600 208" class="a-dashed" stroke-width="1.5"/>
+        <path data-er-trunk="" data-composition-points="600,186;600,196" d="M 600 186 L 600 196" class="a-dashed" stroke-width="1.5"/>
         <path data-er-trunk="" data-composition-points="612,534;612,616" d="M 612 534 L 612 616" class="a-default" stroke-width="1.5"/>
 
         <!-- Relationship paths (before entities for correct z-order) -->
         <path data-edge-from="programmes" data-edge-to="institutions" data-edge-label="offered by" data-edge-key="0" data-edge-id="prog_inst" data-er-ends="many one" data-composition-points="464,416;464,356" d="M 464 416 L 464 356" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="sources" data-edge-to="institutions" data-edge-label="published by" data-edge-key="1" data-edge-id="src_inst" data-er-ends="many one optional" data-composition-points="717,208;600,208;600,186;584,186" d="M 717 208 L 600 208 M 600 186 L 584 186" class="a-dashed" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-optional-end)"/>
+        <path data-edge-from="sources" data-edge-to="institutions" data-edge-label="published by" data-edge-key="1" data-edge-id="src_inst" data-er-ends="many one optional" data-composition-points="717,196;600,196;600,186;584,186" d="M 717 196 L 600 196 M 600 186 L 584 186" class="a-dashed" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-optional-end)"/>
         <path data-edge-from="evidence" data-edge-to="sources" data-edge-label="quotes" data-edge-key="2" data-edge-id="ev_src" data-er-ends="many one" data-composition-points="837,416;837,376" d="M 837 416 L 837 376" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
         <path data-edge-from="evidence" data-edge-to="programmes" data-edge-label="proves" data-edge-key="3" data-edge-id="ev_prog" data-er-ends="many one" data-composition-points="717,534;612,534;612,616;584,616" d="M 717 534 L 612 534 M 612 616 L 584 616" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
         <path data-edge-from="evidence" data-edge-to="extractions" data-edge-label="backs" data-edge-key="4" data-edge-id="ev_ext" data-er-ends="many one optional" data-composition-points="957,546;1004,546;1004,136;1051,136" d="M 957 546 L 996 546 Q 1004 546 1004 538 L 1004 144 Q 1004 136 1012 136 L 1051 136" class="a-dashed" data-animate="edge" style="--step:4" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-optional-end)"/>
@@ -506,12 +506,14 @@ svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="optional"]:is(:hover, :
         <path data-edge-from="review_queue" data-edge-to="programmes" data-edge-label="about" data-edge-key="10" data-edge-id="rq_prog" data-er-ends="many one optional" data-composition-points="1408,556;1341.5,556;1341.5,665;608,665;608,640;584,640" d="M 1408 556 L 1349.5 556 Q 1341.5 556 1341.5 564 L 1341.5 657 Q 1341.5 665 1333.5 665 L 616 665 Q 608 665 608 657 L 608 648 Q 608 640 600 640 L 584 640" class="a-dashed" data-animate="edge" style="--step:10" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-optional-end)"/>
         <path data-edge-from="review_queue" data-edge-to="institutions" data-edge-label="about" data-edge-key="11" data-edge-id="rq_inst" data-er-ends="many one optional" data-composition-points="1524,416;1524,386;480,386;480,356" d="M 1524 416 L 1524 394 Q 1524 386 1516 386 L 488 386 Q 480 386 480 378 L 480 356" class="a-dashed" data-animate="edge" style="--step:11" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-optional-end)"/>
         <path data-edge-from="review_queue" data-edge-to="fields" data-edge-label="for field" data-edge-key="12" data-edge-id="rq_fields" data-er-ends="many one optional" data-composition-points="1540,416;1540,96" d="M 1540 416 L 1540 96" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-optional-end)"/>
+        <path data-edge-from="run_sources" data-edge-to="runs" data-edge-label="in run" data-edge-key="13" data-edge-id="rs_runs" data-er-ends="many one" data-composition-points="152,416;152,216" d="M 152 416 L 152 216" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="run_sources" data-edge-to="sources" data-edge-label="uses" data-edge-key="14" data-edge-id="rs_sources" data-er-ends="many one" data-composition-points="168,416;168,396;821,396;821,376" d="M 168 416 L 168 404 Q 168 396 176 396 L 813 396 Q 821 396 821 388 L 821 376" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
 
         <!-- Entities -->
         <g id="node-runs" data-node-id="runs" data-node-label="runs" tabindex="0" role="button" aria-label="Focus runs, one row per agent work unit, Entity" aria-pressed="false" data-node-kind="database" data-node-sublabel="one row per agent work unit" data-node-tag="Run log" data-node-context="Entity" class="er-hue-database">
           <title>runs · one row per agent work unit · Entity · Run log</title>
           <rect x="32" y="40" width="240" height="176" rx="8" class="c-mask"/>
-          <rect x="32" y="40" width="240" height="176" rx="8" class="c-database er-table" data-animate="node" style="--step:0" stroke-width="1.2"/>
+          <rect x="32" y="40" width="240" height="176" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
           <path class="er-table-header" d="M 40 40 H 264 A 8 8 0 0 1 272 48 V 70 H 32 V 48 A 8 8 0 0 1 40 40 Z"/>
           <path class="er-table-cap" d="M 44 41.4 H 260" stroke-width="2.6" stroke-linecap="round" fill="none"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(40 47) scale(0.875)">
@@ -1271,18 +1273,53 @@ svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="optional"]:is(:hover, :
           </g>
         </g>
 
+        <g id="node-run_sources" data-node-id="run_sources" data-node-label="run_sources" tabindex="0" role="button" aria-label="Focus run_sources, which runs used which saved page, Entity" aria-pressed="false" data-node-kind="database" data-node-sublabel="which runs used which saved page" data-node-tag="Run log" data-node-context="Entity" class="er-hue-database">
+          <title>run_sources · which runs used which saved page · Entity · Run log</title>
+          <rect x="32" y="416" width="240" height="96" rx="8" class="c-mask"/>
+          <rect x="32" y="416" width="240" height="96" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 40 416 H 264 A 8 8 0 0 1 272 424 V 446 H 32 V 424 A 8 8 0 0 1 40 416 Z"/>
+          <path class="er-table-cap" d="M 44 417.4 H 260" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(40 423) scale(0.875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="152" y="435" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">run_sources</text>
+          <line x1="32" y1="446" x2="272" y2="446" class="c-grid er-header-rule" stroke-width="1"/>
+          <g data-detail="context" data-er-row="0">
+            <line x1="32" y1="446" x2="272" y2="446" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+            <rect x="42" y="451" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="53" y="461" class="t-database" font-size="9" font-weight="600">PK</text><rect x="67" y="451" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="78" y="461" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="94" y="461" class="t-primary er-name-pk" font-size="11">run_id</text>
+            <text data-detail="context" x="260" y="461" class="er-type" font-size="10.5" text-anchor="end">uuid</text>
+          </g>
+          <g data-detail="context" data-er-row="1">
+            <line x1="32" y1="466" x2="272" y2="466" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="36" y="467" width="232" height="18" rx="4" class="er-zebra"/>
+            <rect x="42" y="471" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="53" y="481" class="t-database" font-size="9" font-weight="600">PK</text><rect x="67" y="471" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="78" y="481" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="94" y="481" class="t-primary er-name-pk" font-size="11">source_id</text>
+            <text data-detail="context" x="260" y="481" class="er-type" font-size="10.5" text-anchor="end">uuid</text>
+          </g>
+          <g data-detail="context" data-er-row="2">
+            <line x1="32" y1="486" x2="272" y2="486" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="94" y="501" class="t-primary" font-size="11">linked_at</text>
+            <text data-detail="context" x="260" y="501" class="er-type" font-size="10.5" text-anchor="end">timestamptz</text>
+          </g>
+        </g>
+
         <!-- Relationship labels -->
         <g data-detail="context" data-edge-from="programmes" data-edge-to="institutions" data-edge-label="offered by" data-edge-key="0" data-edge-id="prog_inst" data-er-ends="many one">
-          <rect x="384.20000000000005" y="379" width="65.8" height="14" rx="3" class="c-mask"/>
-          <text x="417.1" y="389" class="t-muted" font-size="9" text-anchor="middle">offered by</text>
+          <rect x="384.20000000000005" y="364" width="65.8" height="14" rx="3" class="c-mask"/>
+          <text x="417.1" y="374" class="t-muted" font-size="9" text-anchor="middle">offered by</text>
         </g>
         <g data-detail="context" data-edge-from="sources" data-edge-to="institutions" data-edge-label="published by" data-edge-key="1" data-edge-id="src_inst" data-er-ends="many one optional">
-          <rect x="620.02" y="180" width="76.96" height="14" rx="3" class="c-mask"/>
-          <text x="658.5" y="190" class="t-muted" font-size="9" text-anchor="middle">published by</text>
+          <rect x="620.02" y="168" width="76.96" height="14" rx="3" class="c-mask"/>
+          <text x="658.5" y="178" class="t-muted" font-size="9" text-anchor="middle">published by</text>
         </g>
         <g data-detail="context" data-edge-from="evidence" data-edge-to="sources" data-edge-label="quotes" data-edge-key="2" data-edge-id="ev_src" data-er-ends="many one">
-          <rect x="779.52" y="399" width="43.48" height="14" rx="3" class="c-mask"/>
-          <text x="801.26" y="409" class="t-muted" font-size="9" text-anchor="middle">quotes</text>
+          <rect x="851" y="399" width="43.48" height="14" rx="3" class="c-mask"/>
+          <text x="872.74" y="409" class="t-muted" font-size="9" text-anchor="middle">quotes</text>
         </g>
         <g data-detail="context" data-edge-from="evidence" data-edge-to="programmes" data-edge-label="proves" data-edge-key="3" data-edge-id="ev_prog" data-er-ends="many one">
           <rect x="642.76" y="514" width="43.48" height="14" rx="3" class="c-mask"/>
@@ -1323,6 +1360,14 @@ svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="optional"]:is(:hover, :
         <g data-detail="context" data-edge-from="review_queue" data-edge-to="fields" data-edge-label="for field" data-edge-key="12" data-edge-id="rq_fields" data-er-ends="many one optional">
           <rect x="1546" y="249" width="60.22" height="14" rx="3" class="c-mask"/>
           <text x="1576.11" y="259" class="t-muted" font-size="9" text-anchor="middle">for field</text>
+        </g>
+        <g data-detail="context" data-edge-from="run_sources" data-edge-to="runs" data-edge-label="in run" data-edge-key="13" data-edge-id="rs_runs" data-er-ends="many one">
+          <rect x="102.52" y="309" width="43.48" height="14" rx="3" class="c-mask"/>
+          <text x="124.25999999999999" y="319" class="t-muted" font-size="9" text-anchor="middle">in run</text>
+        </g>
+        <g data-detail="context" data-edge-from="run_sources" data-edge-to="sources" data-edge-label="uses" data-edge-key="14" data-edge-id="rs_sources" data-er-ends="many one">
+          <rect x="315.09" y="376" width="32.32" height="14" rx="3" class="c-mask"/>
+          <text x="331.25" y="386" class="t-muted" font-size="9" text-anchor="middle">uses</text>
         </g>
 
         <!-- Legend -->

@@ -11,7 +11,7 @@
       "url": "https://github.com/Saisandeep2003/Kompass.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "0641c4ba16f694db1fa1f82a824459a1eec5344a"
+      "revision": "d0bfe65ebfc37146550bd52c6440ba122a07ab46"
     }
   },
   "layout": {
@@ -602,6 +602,46 @@
           "type": "timestamptz"
         }
       ]
+    },
+    {
+      "id": "run_sources",
+      "label": "run_sources",
+      "sublabel": "which runs used which saved page",
+      "tag": "Run log",
+      "row": 1,
+      "col": 0,
+      "sources": [
+        {
+          "path": "data-agent/supabase/0002_run_sources.sql",
+          "line": 6,
+          "end_line": 11,
+          "label": "run_sources"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "runs.id"
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "sources.id"
+        },
+        {
+          "name": "linked_at",
+          "type": "timestamptz"
+        }
+      ]
     }
   ],
   "relationships": [
@@ -724,6 +764,24 @@
       "toOptional": true,
       "identifying": false,
       "toSide": "bottom"
+    },
+    {
+      "id": "rs_runs",
+      "from": "run_sources",
+      "to": "runs",
+      "label": "in run",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "identifying": true
+    },
+    {
+      "id": "rs_sources",
+      "from": "run_sources",
+      "to": "sources",
+      "label": "uses",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "identifying": true
     }
   ],
   "cards": [
@@ -731,8 +789,8 @@
       "dot": "violet",
       "title": "runs: audit trail",
       "items": [
-        "institutions, programmes, sources, extractions and requirements each carry run_id \u2192 runs.id (many rows to one run), so every row can be traced to the agent run that wrote it",
-        "Those five links are listed here instead of drawn, to keep the diagram readable"
+        "institutions, programmes, sources, extractions and requirements each carry run_id \u2192 runs.id (many rows to one run), so every row can be traced to the agent run that wrote it. run_sources links every run to every saved page it used, so a regulation shared by many programmes stays attached to all of them",
+        "The five run_id links are listed here instead of drawn, to keep the diagram readable"
       ]
     },
     {
