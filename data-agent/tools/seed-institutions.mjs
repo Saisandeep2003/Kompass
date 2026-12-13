@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-// Seed the ingest store with the 213 universities already in the Kompass project.
-// Reads ../backend/data/universities.json directly. The Kompass app does NOT need to be running.
+// Give the agent its list of universities.
+// - Postgres mode (DATABASE_URL set): nothing is copied. The agent reads the app's own table
+//   public.universities (through the view ingest.institutions). This only checks that the list is there;
+//   if it is empty, run the app migrations first: cd backend && npm run db:migrate
+// - Local mode (no database): copies ../backend/data/universities.json into the local store.
 //
 //   node tools/seed-institutions.mjs [path/to/universities.json]
 //
@@ -9,6 +12,24 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { dbMode, q, closeDb } from "./lib.mjs";
+
+if (dbMode()) {
+  let n = 0;
+  try {
+    n = (await q("select count(*)::int n from ingest.institutions"))[0].n;
+  } catch (e) {
+    console.error(JSON.stringify({ ok: false, error: `cannot read the app's universities (${e.message}). Run: cd backend && npm run db:migrate, then apply supabase/0001-0003.` }));
+    process.exitCode = 2;
+  }
+  await closeDb();
+  if (process.exitCode) process.exit();
+  if (!n) { console.error(JSON.stringify({ ok: false, error: "public.universities is empty. Run: cd backend && npm run db:migrate" })); process.exit(2); }
+  if (process.argv[2]) console.error("note: in Postgres mode the file argument is ignored; universities come from the app's table.");
+  console.log(JSON.stringify({ ok: true, universities: n, source: "public.universities (shared with the app, not copied)",
+    example_next_step: "node tools/work-unit.mjs new programmes --institution technical-university-of-munich --language en" }, null, 2));
+  process.exit(0);
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2] ?? path.resolve(here, "../../backend/data/universities.json");

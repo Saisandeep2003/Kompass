@@ -5,6 +5,7 @@
 #   ./agents.sh start            all 213 universities, continuously, as hidden background processes
 #   ./agents.sh start <slug>     one university only
 #   ./agents.sh status           are the workers alive? + progress summary
+#   ./agents.sh migrate          bring the database up to date (also done automatically by windows/start)
 #   ./agents.sh logs             follow all three logs (Ctrl-C stops following, not the agents)
 #   ./agents.sh stop             graceful stop: each job in progress goes back to its queue
 #
@@ -55,6 +56,10 @@ preflight() {
   if pgrep -f '^node tools/agent-worker\.mjs' >/dev/null 2>&1; then
     echo "Agents are already running (see ./agents.sh status). Stop them first with ./agents.sh stop."; exit 1
   fi
+  # Bring the database up to date (app tables + agent schema) before any agent writes to it.
+  echo "Checking the database schema…"
+  node tools/migrate.mjs >"$LOG_DIR/migrate.log" 2>&1 || { echo "Database migration failed; nothing was started. Details: $LOG_DIR/migrate.log"; cat "$LOG_DIR/migrate.log"; exit 1; }
+  node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const a=[...(r.applied||[]),...(r.recorded_existing||[])];console.log("  database up to date"+(a.length?" (now applied: "+a.join(", ")+")":"")); if((r.changed_since_applied||[]).length) console.log("  warning: changed after being applied, not re-run: "+r.changed_since_applied.join(", "))' "$LOG_DIR/migrate.log" 2>/dev/null || true
 }
 
 case "${1:-}" in
@@ -112,6 +117,9 @@ OSA
     fi
     echo "Stopped. Jobs in progress went back to their queues; ./agents.sh start resumes."
     ;;
+  migrate)
+    node tools/migrate.mjs "${@:2}"
+    ;;
   status)
     for role in main collector verifier; do
       n=$(pgrep -f "^node tools/agent-worker\\.mjs $role" 2>/dev/null | wc -l | tr -d ' ')
@@ -123,7 +131,7 @@ OSA
     tail -n 20 -f "$LOG_DIR"/*.log
     ;;
   *)
-    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

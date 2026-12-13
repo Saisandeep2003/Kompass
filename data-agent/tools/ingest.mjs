@@ -69,17 +69,31 @@ async function institution(input) {
       status: r.status ?? "active", run_id: r.run_id ?? null, verified_at: r.verified ? new Date().toISOString() : null,
     };
     if (dbMode()) {
-      const res = await q(
-        `insert into ingest.institutions (slug, name_de, name_en, type, sponsorship, federal_state, city, website, hochschulkompass_url, status, run_id, verified_at)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-         on conflict (slug) do update set name_de=excluded.name_de, name_en=excluded.name_en, type=excluded.type,
-           sponsorship=excluded.sponsorship, federal_state=excluded.federal_state, city=excluded.city, website=excluded.website,
-           hochschulkompass_url=excluded.hochschulkompass_url, status=excluded.status, run_id=excluded.run_id,
-           verified_at=coalesce(excluded.verified_at, ingest.institutions.verified_at), updated_at=now()
-         returning id`,
-        Object.values(row),
+      // The university list belongs to the app (public.universities); the agent never copies or edits it.
+      // It records only its own status per university, and sends anything new or different to review.
+      const [app] = await q("select id, name_de, website from ingest.institutions where slug = $1", [r.slug]);
+      if (!app) {
+        await q(`insert into ingest.review_queue (reason, details) values ('unknown_institution', $1)`, [JSON.stringify(row)]);
+        ids.push({ slug: r.slug, id: null, review: "unknown_institution: not in the app's university list; queued for review, not added" });
+        continue;
+      }
+      await q(
+        `insert into ingest.institution_status (university_id, status, hochschulkompass_url, run_id, verified_at)
+         values ($1,$2,$3,$4,$5)
+         on conflict (university_id) do update set status=excluded.status,
+           hochschulkompass_url=coalesce(excluded.hochschulkompass_url, ingest.institution_status.hochschulkompass_url),
+           run_id=excluded.run_id, verified_at=coalesce(excluded.verified_at, ingest.institution_status.verified_at), updated_at=now()`,
+        [app.id, row.status, row.hochschulkompass_url, row.run_id, row.verified_at],
       );
-      ids.push({ slug: r.slug, id: res[0].id });
+      const norm = (u) => String(u ?? "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
+      const differs = [];
+      if (row.name_de.trim() !== app.name_de.trim()) differs.push({ field: "name", app: app.name_de, agent: row.name_de });
+      if (norm(row.website) !== norm(app.website)) differs.push({ field: "website", app: app.website, agent: row.website });
+      if (differs.length) {
+        await q(`insert into ingest.review_queue (institution_id, reason, details) values ($1, 'institution_details_differ', $2)`,
+          [app.id, JSON.stringify({ slug: r.slug, differs })]);
+      }
+      ids.push({ slug: r.slug, id: app.id, ...(differs.length ? { review: "institution_details_differ" } : {}) });
     } else ids.push({ slug: r.slug, id: localUpsert("institutions", { ...row, updated_at: new Date().toISOString() }, ["slug"]).id });
   }
   out({ ok: true, institutions: ids });

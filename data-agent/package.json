@@ -7,7 +7,8 @@
     "fetch": "node tools/fetch-store.mjs",
     "ingest": "node tools/ingest.mjs",
     "verify": "node tools/verify.mjs",
-    "unit": "node tools/work-unit.mjs"
+    "unit": "node tools/work-unit.mjs",
+    "migrate": "node tools/migrate.mjs"
   },
   "dependencies": {
     "html-to-text": "^9.0.5",

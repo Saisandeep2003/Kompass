@@ -133,6 +133,36 @@ export async function sourcesForRun(runId) {
     .map((r) => ({ sha256: r.sha256, kind: r.kind, url: r.url, title: r.title ?? null, text_file: path.join(cacheDir(), `${r.sha256}.txt`) }));
 }
 
+/**
+ * Pages already saved for a university and fresh enough to reuse, most shared first. Programme pages are left out:
+ * each programme has its own. Agents link one with `fetch-store.mjs --run <run_id> --reuse <sha256>` instead of
+ * fetching it again. Only source metadata is listed, never extracted values, so the Verifier stays blind.
+ */
+export async function universitySources(slug, maxDays = Number(process.env.REUSE_MAX_DAYS || 30), limit = 40) {
+  if (!slug) return [];
+  const since = new Date(Date.now() - maxDays * 86_400_000).toISOString();
+  let rows;
+  if (dbMode()) {
+    rows = await q(
+      `select s.sha256, s.kind, s.url, s.title, s.fetched_at, count(distinct rs.run_id)::int as used_by_runs
+       from ingest.sources s join ingest.institutions i on i.id = s.institution_id
+       left join ingest.run_sources rs on rs.source_id = s.id
+       where i.slug = $1 and s.kind <> 'programme_page' and s.fetched_at >= $2
+       group by s.id order by used_by_runs desc, s.fetched_at desc limit $3`, [slug, since, limit]);
+  } else {
+    const inst = localRead("institutions").find((i) => i.slug === slug);
+    const links = localRead("run_sources");
+    rows = localRead("sources")
+      .filter((s) => inst && s.institution_id === inst.id && s.kind !== "programme_page" && s.fetched_at >= since)
+      .map((s) => ({ ...s, used_by_runs: new Set(links.filter((l) => l.source_id === s.id).map((l) => l.run_id)).size }))
+      .sort((a, b) => b.used_by_runs - a.used_by_runs || (a.fetched_at < b.fetched_at ? 1 : -1)).slice(0, limit);
+  }
+  const seen = new Set();
+  return rows.filter((r) => !seen.has(r.sha256) && seen.add(r.sha256))
+    .map((r) => ({ sha256: r.sha256, kind: r.kind, title: r.title ?? null, url: r.url,
+      fetched: String(r.fetched_at instanceof Date ? r.fetched_at.toISOString() : r.fetched_at).slice(0, 10), used_by_runs: r.used_by_runs }));
+}
+
 /** How many extraction rows a pass wrote for a programme in a run (proves the agent recorded it). */
 export async function passRows(programmeId, runId, pass) {
   if (dbMode()) {
@@ -200,7 +230,7 @@ export async function institutionOverview() {
               count(p.id)::int as programmes,
               count(p.id) filter (where p.status = 'draft')::int as drafts
        from ingest.institutions i left join ingest.programmes p on p.institution_id = i.id
-       group by i.id
+       group by i.slug, i.status, i.type, i.name_de
        order by case i.type when 'university' then 0 when 'university_of_applied_sciences' then 1 else 2 end, i.name_de`);
   }
   const progs = localRead("programmes");
@@ -216,7 +246,10 @@ export async function institutionOverview() {
 /** Mark an institution after its listing: 'no_masters' (none found) or 'needs_review' (the agents disagreed on all). */
 export async function setInstitutionStatus(slug, statusValue) {
   if (dbMode()) {
-    await q("update ingest.institutions set status = $2, updated_at = now() where slug = $1", [slug, statusValue]);
+    await q(
+      `insert into ingest.institution_status (university_id, status)
+       select id, $2 from ingest.institutions where slug = $1
+       on conflict (university_id) do update set status = excluded.status, updated_at = now()`, [slug, statusValue]);
     return;
   }
   const rows = localRead("institutions");

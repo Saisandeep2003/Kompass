@@ -1,7 +1,14 @@
 -- Kompass admissions data agent: staging schema. Works on plain Postgres 14+ and on Supabase.
--- Apply with:  psql "$DATABASE_URL" -f supabase/0001_ingest.sql   (or paste into Supabase's SQL editor)
+-- Apply after the app's tables exist (cd backend && npm run db:migrate), then 0001, 0002, 0003 in order:
+--   psql "$DATABASE_URL" -f supabase/0001_ingest.sql   (or paste into Supabase's SQL editor)
 -- The agent writes ONLY here. Data reaches the app's public tables through a reviewed
 -- promotion step, never directly.
+
+do $$ begin
+  if to_regclass('public.universities') is null then
+    raise exception 'public.universities not found: run the app migrations first (cd backend && npm run db:migrate)';
+  end if;
+end $$;
 
 create schema if not exists ingest;
 
@@ -23,29 +30,16 @@ create table ingest.runs (
   report        jsonb
 );
 
-create table ingest.institutions (
-  id               uuid primary key default gen_random_uuid(),
-  slug             text not null unique,
-  name_de          text not null,
-  name_en          text,
-  type             text not null check (type in ('university','university_of_applied_sciences','art_music','theology','administrative','other')),
-  sponsorship      text not null check (sponsorship in ('public','private','church')),
-  federal_state    text not null,
-  city             text,
-  website          text not null,
-  hochschulkompass_url text,
-  status           text not null default 'active' check (status in ('active','no_masters','closed','needs_review')),
-  verified_at      timestamptz,
-  run_id           uuid references ingest.runs(id),
-  updated_at       timestamptz not null default now()
-);
+-- Universities are NOT copied here: agent rows point at the app's public.universities(id).
+-- 0003_use_app_universities.sql adds ingest.institution_status (agent-only status per university)
+-- and the read-only view ingest.institutions over public.universities.
 
 create table ingest.sources (
   id             uuid primary key default gen_random_uuid(),
   url            text not null,
   final_url      text,
   kind           text not null check (kind in ('statute','statute_amendment','programme_page','application_page','international_office','aggregator','uni_assist','other')),
-  institution_id uuid references ingest.institutions(id),
+  institution_id uuid references public.universities(id),
   title          text,
   language       text,
   document_date  date,
@@ -62,7 +56,7 @@ create index on ingest.sources (sha256);
 
 create table ingest.programmes (
   id               uuid primary key default gen_random_uuid(),
-  institution_id   uuid not null references ingest.institutions(id),
+  institution_id   uuid not null references public.universities(id),
   slug             text not null,
   name_original    text not null,
   name_en          text,
@@ -138,7 +132,7 @@ create index on ingest.evidence (programme_id, field);
 create table ingest.review_queue (
   id            uuid primary key default gen_random_uuid(),
   programme_id  uuid references ingest.programmes(id),
-  institution_id uuid references ingest.institutions(id),
+  institution_id uuid references public.universities(id),
   field         text references ingest.fields(name),
   reason        text not null,   -- pass_disagreement, conflict, possible_amendment, value_changed, listed_only_on_aggregator, ...
   details       jsonb,
@@ -179,15 +173,7 @@ create trigger programmes_verifiable
   before insert or update of status on ingest.programmes
   for each row execute function ingest.assert_verifiable();
 
--- Ready-to-promote view for the app.
-create or replace view ingest.v_verified_programmes as
-select p.*, i.slug as institution_slug, i.name_de as institution_name,
-       jsonb_object_agg(q.field, jsonb_build_object('value', q.value, 'status', q.status)) as requirements
-from ingest.programmes p
-join ingest.institutions i on i.id = p.institution_id
-join ingest.requirements q on q.programme_id = p.id
-where p.status = 'verified'
-group by p.id, i.slug, i.name_de;
+-- The ready-to-promote view ingest.v_verified_programmes is created in 0003_use_app_universities.sql.
 
 -- Row Level Security on, with no policies: only the service role / direct DB connection can read or write.
 do $$ declare t text; supa boolean := exists (select 1 from pg_roles where rolname = 'anon')
