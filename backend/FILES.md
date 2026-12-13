@@ -17,6 +17,7 @@ Hono API on Node, with Drizzle ORM over PGlite (embedded) or Postgres. It listen
 | File | Purpose |
 |---|---|
 | `0000_init.sql` | First SQL migration: creates all tables and indexes. |
+| `0001_promote_ingest.sql` | Adds `source`, `ingest_programme_id` and `verified_at` to programs, and turns on row-level security for every table (Supabase Data API safety). |
 | `meta/_journal.json` | Drizzle's ordered list of applied migrations. |
 | `meta/0000_snapshot.json` | Schema snapshot Drizzle diffs against to generate the next migration. |
 
@@ -70,7 +71,7 @@ Hono API on Node, with Drizzle ORM over PGlite (embedded) or Postgres. It listen
 | `assistant.ts` | AI assistant: chat history, streaming replies, clear history. |
 | `account.ts` | GDPR data export and account deletion. |
 | `universities.ts` | Public catalogue: list, stats and per-university detail. |
-| `admin.ts` | Admin only: portal-change report, trigger a portal check or Notion sync. |
+| `admin.ts` | Admin only: portal-change report, trigger a portal check, Notion sync or promotion of agent-verified programmes. |
 
 ### src/services/
 | File | Purpose |
@@ -83,6 +84,7 @@ Hono API on Node, with Drizzle ORM over PGlite (embedded) or Postgres. It listen
 | `workspace.ts` | Loads the profile, courses, documents and matches, with a cached catalogue. |
 | `portals.ts` | Fetches admission pages, hashes their visible text and flags changes. |
 | `notion.ts` | Two-way sync between the university table and the Notion database. |
+| `promote.ts` | Copies programmes the data agent verified (`ingest.v_verified_programmes`) into `programs`, mapping each field onto the matching model. |
 
 ## scripts/
 | File | Purpose |
@@ -91,11 +93,13 @@ Hono API on Node, with Drizzle ORM over PGlite (embedded) or Postgres. It listen
 | `seed.ts` | CLI: re-seed the catalogue (`npm run db:seed`). |
 | `check-portals.ts` | CLI and cron: check every admission page for changes (`npm run portals:check`). |
 | `notion-sync.ts` | CLI and cron: push or pull universities to and from Notion (`npm run notion:sync`). |
+| `promote-ingest.ts` | CLI: promote agent-verified programmes into the app catalogue (`npm run ingest:promote`). |
 
 ## tests/
 | File | Purpose |
 |---|---|
 | `domain.test.ts` | Unit tests for ECTS, grade conversion, classifier, parsers and matching. |
+| `promote.test.ts` | Mapping of agent data onto the matching model, and the promotion upsert on an in-memory DB. |
 | `api.test.ts` | End-to-end API flow on an in-memory DB: register, upload, apply, match, shortlist, chat, log out. |
 | `fixtures/sample-ielts.pdf` | Sample IELTS report used by the tests. |
 | `fixtures/sample-transcript.pdf` | Sample bachelor's transcript used by the tests. |

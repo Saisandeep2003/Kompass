@@ -16,7 +16,7 @@ export const users = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email)],
-);
+).enableRLS();
 
 export const sessions = pgTable(
   "sessions",
@@ -28,7 +28,7 @@ export const sessions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
-);
+).enableRLS();
 
 export const profiles = pgTable("profiles", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
@@ -56,7 +56,7 @@ export const profiles = pgTable("profiles", {
   targetIntake: text("target_intake").notNull().default("Winter 2027/28"),
   preferredFields: jsonb("preferred_fields").$type<string[]>().notNull().default([]),
   updatedAt: updatedAt(),
-});
+}).enableRLS();
 
 export const courses = pgTable(
   "courses",
@@ -71,7 +71,7 @@ export const courses = pgTable(
     position: integer("position").notNull().default(0),
   },
   (t) => [index("courses_user_idx").on(t.userId)],
-);
+).enableRLS();
 
 export const documents = pgTable(
   "documents",
@@ -90,7 +90,7 @@ export const documents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("documents_user_idx").on(t.userId)],
-);
+).enableRLS();
 
 export const universities = pgTable(
   "universities",
@@ -120,7 +120,7 @@ export const universities = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("universities_slug_idx").on(t.slug), index("universities_state_idx").on(t.stateCode)],
-);
+).enableRLS();
 
 export const programs = pgTable(
   "programs",
@@ -138,10 +138,18 @@ export const programs = pgTable(
     url: text("url").notNull(),
     verified: jsonb("verified").$type<string[]>().notNull().default([]),
     requirements: jsonb("requirements").$type<ProgramRequirements>().notNull(),
+    // Where the row came from: the curated seed (data/programs.ts) or the data agent's verified ingest store.
+    source: text("source", { enum: ["seed", "agent"] }).notNull().default("seed"),
+    ingestProgrammeId: uuid("ingest_programme_id"),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
     updatedAt: updatedAt(),
   },
-  (t) => [index("programs_uni_idx").on(t.universityId), uniqueIndex("programs_uni_name_idx").on(t.universityId, t.name)],
-);
+  (t) => [
+    index("programs_uni_idx").on(t.universityId),
+    uniqueIndex("programs_uni_name_idx").on(t.universityId, t.name),
+    uniqueIndex("programs_ingest_idx").on(t.ingestProgrammeId),
+  ],
+).enableRLS();
 
 export const applications = pgTable(
   "applications",
@@ -156,7 +164,7 @@ export const applications = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("applications_user_program_idx").on(t.userId, t.programId)],
-);
+).enableRLS();
 
 export const chatMessages = pgTable(
   "chat_messages",
@@ -168,7 +176,7 @@ export const chatMessages = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("chat_user_idx").on(t.userId, t.createdAt)],
-);
+).enableRLS();
 
 export type User = typeof users.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;

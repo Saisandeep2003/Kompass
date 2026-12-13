@@ -7,15 +7,16 @@ import { jsonBody } from "../http/errors";
 import { requireAdmin, requireUser, type AppEnv } from "../http/middleware";
 import { notionConfigured, syncNotion } from "../services/notion";
 import { checkMany } from "../services/portals";
+import { promoteVerified } from "../services/promote";
 import { invalidateCatalog } from "../services/workspace";
 
 const Action = z.object({
-  action: z.enum(["check", "notion"]),
+  action: z.enum(["check", "notion", "promote"]),
   slugs: z.array(z.string().max(120)).max(250).optional(),
   notionMode: z.enum(["push", "pull", "both"]).default("both"),
 });
 
-/** Admin only: portal-monitor overview, run admission-page checks, run the Notion sync. */
+/** Admin only: portal-monitor overview, run admission-page checks, run the Notion sync, promote agent-verified programmes. */
 export const admin = new Hono<AppEnv>();
 admin.use("*", requireUser, requireAdmin);
 
@@ -31,6 +32,12 @@ admin.post("/portals", async (c) => {
   if (body.action === "notion") {
     if (!notionConfigured()) return c.json({ error: "Notion is not configured (NOTION_TOKEN, NOTION_DATA_SOURCE_ID)" }, 400);
     const result = await syncNotion(db, body.notionMode);
+    invalidateCatalog();
+    return c.json({ result });
+  }
+  if (body.action === "promote") {
+    if (!process.env.DATABASE_URL) return c.json({ error: "Promotion needs DATABASE_URL pointing at the Supabase database with the ingest schema" }, 400);
+    const result = await promoteVerified(db);
     invalidateCatalog();
     return c.json({ result });
   }

@@ -14,7 +14,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "portals:check": "tsx scripts/check-portals.ts",
-    "notion:sync": "tsx scripts/notion-sync.ts"
+    "notion:sync": "tsx scripts/notion-sync.ts",
+    "ingest:promote": "tsx scripts/promote-ingest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
