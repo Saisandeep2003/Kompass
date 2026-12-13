@@ -13,7 +13,8 @@ data-agent/
 │   ├── work-unit.mjs          creates work units (minimal orchestrator) and files run reports
 │   ├── queue.mjs              file queue shared by the agent terminals (work/queue/)
 │   ├── agent-worker.mjs       one agent role per terminal: main, collector or verifier
-│   ├── seed-institutions.mjs  loads the 213 universities from backend/data/universities.json
+│   ├── migrate.mjs            brings the app tables and the ingest schema up to date (run by agents.sh)
+│   ├── seed-institutions.mjs  checks the app's university list (Postgres) or loads universities.json (local mode)
 │   └── lib.mjs                shared helpers
 ├── .env.example
 └── package.json
@@ -30,21 +31,25 @@ data-agent/
 
 `supabase/0001_ingest.sql` installs on any Postgres 14+. The Supabase-only parts (client-role grants and the Storage bucket) are skipped automatically where those don't exist. Verified programmes, with all their requirements, are in the view `ingest.v_verified_programmes`.
 
+**One university list.** The agent does not keep its own copy of the universities: `ingest.programmes`, `ingest.sources` and `ingest.review_queue` point at the app's `public.universities`. `ingest.institutions` is a read-only view over that table, with the column names the tools use. The only agent-owned university data, its listing status (`no_masters`, `needs_review`) and Hochschulkompass link, is in `ingest.institution_status`. `ingest.mjs institution` never adds or edits a university: one the app does not know becomes a review item (`unknown_institution`), and a name or website that differs from the app's becomes `institution_details_differ`.
+
 ## Setup
 
 1. Install Node 20+, then run `cd data-agent && npm install`.
 2. If you have no `.env` yet, run `cp .env.example .env`. If you already have one, add the variables from `.env.example` that it lacks. `KOMPASS_CONTACT` is optional.
 3. **For a local trial, stop here.** For your own Postgres:
-   1. Apply the schema: `psql "$DATABASE_URL" -f supabase/0001_ingest.sql`.
-   2. Put `DATABASE_URL` in `.env`, plus `PGSSLMODE=disable` for a local server without TLS.
-   3. Later, for Supabase, also set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, so source files are uploaded to Storage too.
+   1. Put `DATABASE_URL` in `.env`, plus `PGSSLMODE=disable` for a local server without TLS. Run `npm install` in `../backend` too.
+   2. Run `node tools/migrate.mjs` (or `./agents.sh migrate`). It brings the app's tables up to date first, because the agent uses the app's university list, then applies every `supabase/NNNN_*.sql` not yet recorded in `ingest.schema_migrations`, each in one transaction. Run it any time: it only applies what is missing. `--status` shows what is pending without changing anything. `./agents.sh start` and `./agents.sh windows` run it automatically and refuse to start if it fails.
+   3. Schema changes go in a **new** numbered file (`0004_….sql`). A file that was already applied is never run again; if it is edited afterwards, the runner warns.
+   4. Later, for Supabase, also set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, so source files are uploaded to Storage too.
 
 ## First run (the Kompass app does not need to be running)
 
 The agent collects the data itself from university websites. You only give it a starting list and one work unit at a time.
 
 ```bash
-# 1. Starting list: the 213 universities already in backend/data/universities.json
+# 1. Starting list. Postgres: confirms the app's 213 universities are there (nothing is copied).
+#    Local mode: loads backend/data/universities.json.
 node tools/seed-institutions.mjs
 
 # 2. Ask the agent to list one university's English-taught master's programmes
@@ -56,6 +61,16 @@ node tools/work-unit.mjs next requirements --institution technical-university-of
 ```
 
 The agent then runs `fetch-store` → `ingest pass` (×2, the second in a fresh sub-agent) → `verify` → (`ingest pass` 3) → `ingest final` → `work-unit finish`.
+
+## Promote verified programmes to the app
+
+Programmes reach the Kompass app only once they are `verified`. Run the backend against the same Postgres database the agent writes to (`DATABASE_URL` in `backend/.env`, Supabase or plain Postgres), then:
+
+```bash
+cd backend && npm run ingest:promote
+```
+
+This reads `ingest.v_verified_programmes` and upserts each programme into the app's `programs` table (`source = 'agent'`). If a curated seed programme has the same university and name, the agent row replaces it. Only `stated` values are used, and nothing is deleted. Admins can also run it from `/admin` (action `promote`).
 
 ## Input files for `ingest.mjs`
 
@@ -114,7 +129,6 @@ Each unit's JSON result, including `total_cost_usd`, is appended to `work/claude
 ### All universities, in the background
 
 ```bash
-psql "$DATABASE_URL" -f supabase/0002_run_sources.sql   # once, after 0001_ingest.sql
 ./agents.sh windows        # macOS: three Terminal windows (main --all, collector, verifier), each showing its agent live
 ./agents.sh start          # or: the same three as hidden background processes, restarted if they crash, logs in work/logs/
 ./agents.sh status         # workers alive? + universities/programmes by status, open review items, queue

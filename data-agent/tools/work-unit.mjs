@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Create work units for the agent (a minimal orchestrator) and close runs.
 //
-//   node tools/work-unit.mjs new <census|programmes|requirements|reverify> [--institution slug] [--programme id] [--language en]
+//   node tools/work-unit.mjs new <census|programmes|requirements|reverify> [--institution slug] [--programme id]   (filters are always: master's, English-taught)
 //   node tools/work-unit.mjs next <requirements|reverify> [--institution slug]   pick the next programme that needs work
 //   node tools/work-unit.mjs finish <run_id> <report.json|->                      store the run report
 //
@@ -38,7 +38,9 @@ async function programmeInfo(id) {
 async function cmdNew([mode, ...rest]) {
   if (!MODES.includes(mode)) die(`mode must be one of ${MODES.join(", ")}`, 2);
   const f = flags(rest);
-  const unit = { mode, filters: { degree_level: "master", ...(f.language ? { language: [f.language] } : {}) } };
+  // Kompass covers English-taught master's programmes only, so every unit carries that filter.
+  if (f.language && f.language !== "en") die("Kompass collects English-taught programmes only; --language must be en (or omitted)", 2);
+  const unit = { mode, filters: { degree_level: "master", language: ["en"] } };
   if (mode === "programmes" || mode === "requirements" || mode === "reverify") {
     if (mode === "programmes") {
       if (!f.institution) die("programmes needs --institution <slug>", 2);

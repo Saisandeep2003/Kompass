@@ -21,7 +21,7 @@ import readline from "node:readline";
 import path from "node:path";
 import { closeDb, institutionIdBySlug, dbMode, q, localRead } from "./lib.mjs";
 import {
-  claim, advance, fail, sourcesForRun, passRows, runTool, enqueueUniversity, enqueueProgrammes, status,
+  claim, advance, fail, sourcesForRun, universitySources, passRows, runTool, enqueueUniversity, enqueueProgrammes, status,
   topUp, setInstitutionStatus,
 } from "./queue.mjs";
 
@@ -43,7 +43,7 @@ const log = (...a) => console.log(`[${ts()}]`, ...a);
 // ---------- tool permissions per role (passed on the command line, so they apply without folder trust) ----------
 const READ_SOURCES = ["Read(./AGENT_PROMPT.md)", "Read(./local-ingest/sources/**)", "Read(~/.kompass-agent/sources/**)"];
 const NEVER = [
-  "WebFetch", "Read(./.env)", "Read(./work/queue/**)",
+  "WebFetch", "Read(./.env)", "Read(./work/queue/**)", "Read(./tools/**)", // the rulebook documents every command and shape
   "Read(./local-ingest/extractions.json)", "Read(./local-ingest/evidence.json)", "Read(./local-ingest/requirements.json)",
   "Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(grep *)", "Bash(less *)", "Bash(more *)", "Bash(curl *)", "Bash(wget *)", "Bash(rm *)",
 ];
@@ -94,12 +94,26 @@ const ADJUDICATED = {
   required: ["fields"],
 };
 
+const RULEBOOK = path.resolve("AGENT_PROMPT.md");
+
+// Pages this university already saved, offered for --reuse so shared pages are not fetched once per programme.
+async function reusable(job) {
+  const list = await universitySources(job.institution_slug);
+  if (!list.length) return "";
+  return `\n\nAlready saved for this university (fetched in the last ${process.env.REUSE_MAX_DAYS || 30} days). When one of these is a page you need, link it with\n` +
+    `  node tools/fetch-store.mjs --run ${job.run_id} --reuse <sha256> --institution ${job.institution_slug}\n` +
+    `instead of fetching it again; it prints the same text_file. Fetch anything programme-specific yourself, and fetch a page again with --url if you have reason to think it changed.\n` +
+    JSON.stringify(list, null, 1);
+}
+
 // ---------- run one headless agent session, showing its tool calls live ----------
 let child = null;
 function runAgent(agent, prompt, schema) {
   const t = TOOLS[agent];
   const args = [
     "-p", prompt, "--agent", agent,
+    // The rulebook goes into the system prompt: identical for every job, so it is cached instead of re-read each run.
+    "--append-system-prompt-file", RULEBOOK,
     "--output-format", "stream-json", "--verbose",
     "--json-schema", JSON.stringify(schema),
     "--permission-mode", "dontAsk", "--max-budget-usd", BUDGET,
@@ -139,6 +153,18 @@ function runAgent(agent, prompt, schema) {
 const addCost = (job, role, c) => ({ ...(job.cost_usd ?? {}), [role]: Number(((job.cost_usd?.[role] ?? 0) + (c ?? 0)).toFixed(4)) });
 const unitOf = (job) => ({ run_id: job.run_id, mode: job.kind, institution_slug: job.institution_slug, programme_id: job.programme_id, filters: job.filters });
 
+// The work unit names the programme, so the agent can find it on the university's site:
+// agents may not query the database, and a bare programme_id gives them nothing to search for.
+async function programmeUnit(job) {
+  const unit = unitOf(job);
+  if (!job.programme_id) return unit;
+  const p = dbMode()
+    ? (await q("select name_original, name_en, degree, languages, programme_url from ingest.programmes where id = $1", [job.programme_id]))[0]
+    : localRead("programmes").find((x) => x.id === job.programme_id);
+  if (!p) throw new Error(`programme ${job.programme_id} not found in the ingest store`);
+  return { ...unit, programme: { name_original: p.name_original, name_en: p.name_en ?? null, degree: p.degree, languages: p.languages ?? [], programme_url: p.programme_url ?? null } };
+}
+
 // ---------- collector ----------
 async function collectorStep(job) {
   if (job.kind === "programmes") {
@@ -152,7 +178,7 @@ async function collectorStep(job) {
     : "";
   const before = await passRows(job.programme_id, job.run_id, 1);
   const r = await runAgent("kompass-collector",
-    `Work unit:\n${JSON.stringify(unitOf(job))}${extra}\n\nCollect the official sources and record pass 1. Final answer: {"done": true, "note": "<one line>"} with no field values.`, COLLECTED);
+    `Work unit:\n${JSON.stringify(await programmeUnit(job))}${extra}${await reusable(job)}\n\nCollect the official sources and record pass 1. Final answer: {"done": true, "note": "<one line>"} with no field values.`, COLLECTED);
   if (!r.ok) throw agentError(r);
   if ((await passRows(job.programme_id, job.run_id, 1)) <= before) throw new Error("collector finished without recording pass 1");
   const sources = await sourcesForRun(job.run_id);
@@ -173,7 +199,7 @@ async function verifierStep(job) {
   const known = new Set((job.sources ?? []).map((s) => s.sha256));
   const before = await passRows(job.programme_id, job.run_id, 2);
   const r = await runAgent("kompass-verifier",
-    `Programme: ${job.programme_id}\nRun: ${job.run_id}\nInstitution: ${job.institution_slug}\nSaved sources:\n${JSON.stringify(job.sources, null, 2)}\n\nRecord pass 2 from these sources, then do the missing-source check. Final answer: {"missing_sources": [...]}.`, VERIFIED);
+    `Programme: ${job.programme_id}\nRun: ${job.run_id}\nInstitution: ${job.institution_slug}\nSaved sources:\n${JSON.stringify(job.sources, null, 2)}${await reusable(job)}\n\nRecord pass 2 from the saved sources for this run, then do the missing-source check. Final answer: {"missing_sources": [...]}.`, VERIFIED);
   if (!r.ok) throw agentError(r);
   if ((await passRows(job.programme_id, job.run_id, 2)) <= before) throw new Error("verifier finished without recording pass 2");
   const sources = await sourcesForRun(job.run_id);

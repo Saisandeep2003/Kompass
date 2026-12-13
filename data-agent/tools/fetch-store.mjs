@@ -4,6 +4,8 @@
 //   node tools/fetch-store.mjs --run <run_id> --kind <kind> --url <url>
 //        [--institution <slug>] [--title "..."] [--language de|en]
 //        [--document-date YYYY-MM-DD] [--valid-from YYYY-MM-DD]
+//   node tools/fetch-store.mjs --run <run_id> --reuse <sha256> [--institution <slug>]
+//        link a page this university already saved (no network request) and print the same output
 //
 // What it guarantees (so the agent doesn't have to):
 //   • robots.txt is checked for "KompassDataAgent" (falls back to "*"); disallowed → exit 3
@@ -14,10 +16,12 @@
 //     (Supabase Storage in DB mode, plus a local copy the agent can read in both modes)
 //   • one row in ingest.sources (or local-ingest/sources.json)
 // Exit codes: 0 ok · 2 bad usage · 3 robots disallow · 4 fetch failed · 5 unsupported content
+//             · 6 --reuse refused (unknown, other university, missing text, or older than REUSE_MAX_DAYS: fetch it again)
 import fs from "node:fs";
 import path from "node:path";
 import {
   env, dbMode, die, out, sha256, sleep, putObject, q, closeDb, localUpsert, localRead, institutionIdBySlug,
+  cacheDir, getSourceText,
 } from "./lib.mjs";
 
 const KINDS = ["statute", "statute_amendment", "programme_page", "application_page", "international_office", "aggregator", "uni_assist", "other"];
@@ -30,6 +34,10 @@ function args() {
     if (!a[i].startsWith("--")) die(`unexpected argument ${a[i]}`, 2);
     o[a[i].slice(2)] = a[i + 1];
     i++;
+  }
+  if (o.run && o.reuse) {
+    if (!/^[0-9a-f]{64}$/.test(o.reuse)) die("--reuse needs a full 64-character sha256", 2);
+    return o;
   }
   if (!o.run || !o.kind || !o.url) die("usage: fetch-store.mjs --run <run_id> --kind <kind> --url <url> [--institution slug] ...", 2);
   if (!KINDS.includes(o.kind)) die(`--kind must be one of ${KINDS.join(", ")}`, 2);
@@ -172,8 +180,51 @@ async function htmlToText(buf, charset) {
 }
 
 // ---------- main ----------
+// ---------- reuse a saved page (no network) ----------
+const REUSE_MAX_DAYS = Number(process.env.REUSE_MAX_DAYS || 30);
+
+async function reuse(o) {
+  const refuse = (why) => { out({ ok: false, reason: "reuse_refused", sha256: o.reuse, why }); process.exit(6); };
+  let src;
+  if (dbMode()) {
+    src = (await q(
+      `select s.id, s.url, s.final_url, s.kind, s.title, s.fetched_at, s.http_status, s.institution_id, i.slug as institution_slug
+       from ingest.sources s left join ingest.institutions i on i.id = s.institution_id
+       where s.sha256 = $1 order by s.fetched_at desc limit 1`, [o.reuse]))[0];
+  } else {
+    src = localRead("sources").filter((x) => x.sha256 === o.reuse).sort((a, b) => (a.fetched_at < b.fetched_at ? 1 : -1))[0];
+    if (src) src.institution_slug = localRead("institutions").find((i) => i.id === src.institution_id)?.slug ?? null;
+  }
+  if (!src) refuse("no saved source has this sha256; fetch it with --url instead");
+  if (o.institution && src.institution_slug && src.institution_slug !== o.institution) refuse(`saved for ${src.institution_slug}, not ${o.institution}`);
+  const ageDays = (Date.now() - new Date(src.fetched_at).getTime()) / 86_400_000;
+  if (ageDays > REUSE_MAX_DAYS) refuse(`fetched ${Math.floor(ageDays)} days ago (limit ${REUSE_MAX_DAYS}); fetch it again with --url`);
+  const text = await getSourceText(o.reuse);
+  if (text == null) refuse("its text file is missing; fetch it again with --url");
+
+  if (dbMode()) await q("insert into ingest.run_sources (run_id, source_id) values ($1, $2) on conflict do nothing", [o.run, src.id]);
+  else localUpsert("run_sources", { run_id: o.run, source_id: src.id, linked_at: new Date().toISOString() }, ["run_id", "source_id"]);
+
+  const chars = text.replace(/\[page \d+\]/g, "").trim().length;
+  out({
+    ok: true,
+    reused: true,
+    source_id: src.id,
+    sha256: o.reuse,
+    kind: src.kind,
+    url: src.url,
+    final_url: src.final_url,
+    fetched_at: src.fetched_at,
+    chars,
+    title: src.title,
+    text_file: path.join(cacheDir(), `${o.reuse}.txt`), // read this file; quote only from it
+    warnings: chars < 200 ? ["little_or_no_text: scanned PDF or JS-rendered page; do not quote from it, find another official source or mark ambiguous"] : [],
+  });
+}
+
 async function main() {
   const o = args();
+  if (o.reuse) return reuse(o);
   const ua = userAgent();
   const url = new URL(o.url);
   const robots = await robotsFor(url.origin, ua);
